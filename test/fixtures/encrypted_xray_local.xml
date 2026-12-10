@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="last_link">trojan://22222222-2222-2222-2222-222222222222@example.net:443?security=tls#EncryptedFixture</string>
+    <string name="offline_license">q83vAAAABBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJKKKKLLLLMMMMNNNN</string>
+    <string name="offline_license_mac">ZmFrZS1obWFjLWVuY3J5cHRlZA==</string>
+    <string name="device_id_stable">99999999-8888-7777-6666-555555555555</string>
+    <boolean name="vpn_should_run" value="false" />
+</map>

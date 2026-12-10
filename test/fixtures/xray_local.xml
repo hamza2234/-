@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="last_link">vless://11111111-1111-1111-1111-111111111111@example.com:443?security=tls#Lab</string>
+    <string name="activation_code">XR-FAKE-FAKE-FAKE</string>
+    <string name="activation_code_enc">ZmFrZS1lbmNyeXB0ZWQtYWN0aXZhdGlvbi1jb2Rl</string>
+    <string name="offline_license">{"expires_at": 1893456000, "code_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "device_id": "11111111-2222-3333-4444-555555555555", "servers": [{"id": "lab-1", "name": "Lab", "config": "vless://11111111-1111-1111-1111-111111111111@example.com:443?security=tls#Lab"}], "proxies": [], "allowed_server_id": ""}</string>
+    <string name="offline_license_mac">ZmFrZS1obWFj</string>
+    <string name="device_id_stable">11111111-2222-3333-4444-555555555555</string>
+    <string name="selected_server_id">lab-1</string>
+    <string name="selected_proxy">0</string>
+    <boolean name="vpn_should_run" value="true" />
+</map>
