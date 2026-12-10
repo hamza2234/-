@@ -15,6 +15,7 @@
 | `modified/files/` | محتويات النسخة المعدّلة بعد فك APK | — |
 | `test/TEST_PLAN.md` | خطة الاختبار الكاملة | — |
 | `test/TEST_RESULTS.md` | نتائج ما تم تشغيله وما هو محجوب | — |
+| `test/REMOTE_DEVICE_PLAN.md` | خطوات تثبيت التطبيق الأصلي على هاتف حقيقي | — |
 | `docs/DIFF_ORIGINAL_VS_MODIFIED.md` | مقارنة الأصل بالمعدّل | — |
 
 ## 2. التطبيق الأصلي
@@ -71,6 +72,9 @@ python3 test/scripts/secure_flow_ref.py
 python3 test/scripts/lab_config_test.py
 python3 test/scripts/config_validator.py
 python3 test/scripts/prefs_inspector.py test/fixtures/xray_local.xml
+# على جهاز متصل بـADB:
+bash test/scripts/install_and_launch.sh apk/original-we-test.apk
+bash test/scripts/collect_logcat.sh
 ```
 
 `staging_harness.py` و`mock_panel.py` لا يتصلان بأي لوحة إنتاج. هما localhost فقط.
