@@ -43,9 +43,9 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_URL = "https://31aa.whofreebasics.org:8081/api.php";
 
     private EditText codeInput;
-    private EditText deviceInput;
     private EditText urlInput;
     private TextView infoView;
+    private TextView deviceView;
     private TextView outputView;
 
     private String androidId;
@@ -92,9 +92,18 @@ public class MainActivity extends Activity {
         codeInput = addInput(root, "XR-...", InputType.TYPE_CLASS_TEXT);
         codeInput.setTextDirection(View.TEXT_DIRECTION_LTR);
 
-        addLabel(root, "device_id_stable (اختياري — اتركه فارغاً لاستخدام المحسوب)");
-        deviceInput = addInput(root, computedDeviceId, InputType.TYPE_CLASS_TEXT);
-        deviceInput.setTextDirection(View.TEXT_DIRECTION_LTR);
+        addLabel(root, "device_id_stable (تلقائي من هاتفك)");
+        deviceView = new TextView(this);
+        deviceView.setText(computedDeviceId);
+        deviceView.setTextSize(13);
+        deviceView.setTextColor(Color.rgb(20, 20, 20));
+        deviceView.setTextIsSelectable(true);
+        deviceView.setTextDirection(View.TEXT_DIRECTION_LTR);
+        deviceView.setPadding(dp(8), dp(6), dp(8), dp(6));
+        deviceView.setBackgroundColor(Color.WHITE);
+        root.addView(deviceView);
+
+        addButton(root, "نسخ device_id_stable", this::copyDeviceId);
 
         addLabel(root, "عنوان اللوحة");
         urlInput = addInput(root, DEFAULT_URL, InputType.TYPE_TEXT_VARIATION_URI);
@@ -129,8 +138,7 @@ public class MainActivity extends Activity {
     private void refreshInfo() {
         String text =
                 "Android ID:\n" + androidId + "\n\n" +
-                "device_id_stable المحسوب:\n" + computedDeviceId + "\n\n" +
-                "ملاحظة: إذا كان device_id_stable الحقيقي في التطبيق الأصلي مختلفاً، الصقه في الحقل أعلاه.\n" +
+                "device_id_stable المحسوب تلقائياً:\n" + computedDeviceId + "\n\n" +
                 "هذا التطبيق لا يرسل activate، فقط check.";
         infoView.setText(text);
     }
@@ -175,8 +183,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "أدخل كود الاشتراك أولاً", Toast.LENGTH_SHORT).show();
             return;
         }
-        String device = deviceInput.getText().toString().trim();
-        if (device.isEmpty()) device = computedDeviceId;
+        String device = computedDeviceId;
         String url = urlInput.getText().toString().trim();
         if (url.isEmpty()) url = DEFAULT_URL;
 
@@ -378,6 +385,14 @@ public class MainActivity extends Activity {
         if (cm != null) {
             cm.setPrimaryClip(ClipData.newPlainText("Miftah Probe", outputView.getText()));
             Toast.makeText(this, "تم النسخ", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void copyDeviceId() {
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText("device_id_stable", computedDeviceId));
+            Toast.makeText(this, "تم نسخ device_id_stable", Toast.LENGTH_SHORT).show();
         }
     }
 

@@ -5,9 +5,9 @@
 ## ما يعرضه
 
 - `android_id`
-- `device_id_stable` المحسوب من:
+- `device_id_stable` يُحسب تلقائياً من:
   `sha256(android_id + "|com.example.myempty.xray")`
-- حقل اختياري لإدخال `device_id_stable` الحقيقي.
+- زر لنسخ `device_id_stable`.
 
 ## ما ينفذه
 
@@ -38,7 +38,7 @@ miftah-probe-debug
 ## الاستخدام
 
 1. أدخل كود الاشتراك.
-2. اترك `device_id_stable` فارغاً لاستخدام المحسوب، أو الصق القيمة الحقيقية.
+2. `device_id_stable` يظهر تلقائياً من هاتفك.
 3. اضغط أزرار `check`.
 4. انسخ النتائج.
 
