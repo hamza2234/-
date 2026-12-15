@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Apply the in-app probe UI to a decoded Miftah APK."""
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+WORK = Path(sys.argv[1] if len(sys.argv) > 1 else "work")
+ROOT = Path(__file__).resolve().parent
+
+
+def patch_manifest():
+    p = WORK / "AndroidManifest.xml"
+    s = p.read_text(encoding="utf-8")
+    if "ProbeActivity" in s:
+        return
+    activity = (
+        '\n        <activity\n'
+        '            android:name=".ProbeActivity"\n'
+        '            android:exported="false"\n'
+        '            android:theme="@android:style/Theme.Material.Light.NoActionBar" />'
+    )
+    s, n = re.subn(r"(<application\b[^>]*>)", r"\1" + activity, s, count=1)
+    if n != 1:
+        raise SystemExit("application tag not found")
+    p.write_text(s, encoding="utf-8")
+
+
+def patch_layout():
+    p = WORK / "res" / "layout" / "activity_main.xml"
+    s = p.read_text(encoding="utf-8")
+    if 'android:onClick="openProbe"' in s:
+        return
+    marker = '<TextView android:textSize="11.0sp" android:textColor="#ff5a6b87" android:gravity="center" android:id="@id/buildTag"'
+    card = '''        <LinearLayout android:orientation="vertical" android:background="@drawable/xray_card" android:padding="18.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="14.0dip">
+            <TextView android:textSize="16.0sp" android:textStyle="bold" android:textColor="#fff1f7ff" android:layout_width="fill_parent" android:layout_height="wrap_content" android:text="اختبار التوقيع" />
+            <TextView android:textSize="12.0sp" android:textColor="#ff8fa3c0" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="6.0dip" android:text="يعرض Android ID و device_id_stable تلقائياً، وينفذ check فقط." />
+            <Button android:textColor="#ff04231f" android:background="@drawable/xray_button" android:onClick="openProbe" android:layout_width="fill_parent" android:layout_height="50.0dip" android:layout_marginTop="12.0dip" android:text="فتح اختبار التوقيع" android:textAllCaps="false" />
+        </LinearLayout>
+'''
+    if marker not in s:
+        raise SystemExit("buildTag marker not found")
+    s = s.replace(marker, card + marker, 1)
+    p.write_text(s, encoding="utf-8")
+
+
+def patch_main_smali():
+    p = WORK / "smali" / "com" / "example" / "myempty" / "xray" / "MainActivity.smali"
+    s = p.read_text(encoding="utf-8")
+    if "openProbe" in s:
+        return
+    method = '''
+.method public openProbe(Landroid/view/View;)V
+    .locals 3
+
+    new-instance v0, Landroid/content/Intent;
+
+    invoke-virtual {p0}, Lcom/example/myempty/xray/MainActivity;->getApplicationContext()Landroid/content/Context;
+    move-result-object v1
+
+    const-class v2, Lcom/example/myempty/xray/ProbeActivity;
+
+    invoke-direct {v0, v1, v2}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+
+    invoke-virtual {p0, v0}, Lcom/example/myempty/xray/MainActivity;->startActivity(Landroid/content/Intent;)V
+
+    return-void
+.end method
+'''
+    p.write_text(s + "\n" + method, encoding="utf-8")
+
+
+def copy_assets():
+    dst = WORK / "assets"
+    dst.mkdir(exist_ok=True)
+    for name in ("probe_original_cert.der", "probe_new_cert.der"):
+        shutil.copy2(ROOT / "assets" / name, dst / name)
+
+
+def main():
+    patch_manifest()
+    patch_layout()
+    patch_main_smali()
+    copy_assets()
+    print("patched", WORK)
+
+
+if __name__ == "__main__":
+    main()

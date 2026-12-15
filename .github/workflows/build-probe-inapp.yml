@@ -1,0 +1,58 @@
+name: build-miftah-probe-inapp
+
+on:
+  push:
+    paths:
+      - 'probe-patch/**'
+      - '.github/workflows/build-probe-inapp.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-30 build-tools;30.0.3'
+
+      - name: Build patched APK
+        run: |
+          set -e
+          curl -L --fail -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
+          java -jar apktool.jar d -f -o work modified/miftah-v8.5-signer-notalsec.apk
+          python3 probe-patch/patch_apk.py work
+          mkdir -p classes dex
+          javac -source 17 -target 17 \
+            -cp "$ANDROID_HOME/platforms/android-30/android.jar" \
+            -d classes probe-patch/java/com/example/myempty/xray/ProbeActivity.java
+          "$ANDROID_HOME/build-tools/30.0.3/d8" \
+            --lib "$ANDROID_HOME/platforms/android-30/android.jar" \
+            --min-api 29 --output dex \
+            classes/com/example/myempty/xray/ProbeActivity.class
+          java -jar apktool.jar b work -o unsigned.apk
+          python3 probe-patch/add_dex.py unsigned.apk dex/classes.dex unsigned-with-dex.apk
+          "$ANDROID_HOME/build-tools/30.0.3/zipalign" -p -f 4 unsigned-with-dex.apk aligned.apk
+          keytool -genkeypair -keystore probe.keystore -alias probe \
+            -storepass android -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Miftah Probe,O=Probe,C=US"
+          "$ANDROID_HOME/build-tools/30.0.3/apksigner" sign \
+            --ks probe.keystore --ks-pass pass:android --key-pass pass:android \
+            --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false \
+            --out miftah-probe-inapp.apk aligned.apk
+          "$ANDROID_HOME/build-tools/30.0.3/apksigner" verify --print-certs miftah-probe-inapp.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: miftah-probe-inapp
+          path: miftah-probe-inapp.apk
