@@ -111,6 +111,44 @@ def patch_fh_alg():
     p.write_text(s, encoding="utf-8")
 
 
+def patch_fh_acns():
+    p = WORK / "smali" / "a" / "fh.smali"
+    s = p.read_text(encoding="utf-8")
+    start = s.find(".method public static final acns(Landroid/content/Context;Ljava/lang/String;)V")
+    if start < 0:
+        raise SystemExit("fh.acns not found")
+    end = s.find(".end method", start)
+    if end < 0:
+        raise SystemExit("fh.acns end not found")
+    replacement = (
+        ".method public static final acns(Landroid/content/Context;Ljava/lang/String;)V\n"
+        "    .locals 0\n\n"
+        "    return-void\n"
+        ".end method"
+    )
+    s = s[:start] + replacement + s[end + len(".end method"):]
+    p.write_text(s, encoding="utf-8")
+
+
+def patch_fh_amvb():
+    p = WORK / "smali" / "a" / "fh.smali"
+    s = p.read_text(encoding="utf-8")
+    start = s.find(".method public static amvb(Landroid/content/Context;Ljava/lang/String;)V")
+    if start < 0:
+        raise SystemExit("fh.amvb not found")
+    end = s.find(".end method", start)
+    if end < 0:
+        raise SystemExit("fh.amvb end not found")
+    replacement = (
+        ".method public static amvb(Landroid/content/Context;Ljava/lang/String;)V\n"
+        "    .locals 0\n\n"
+        "    return-void\n"
+        ".end method"
+    )
+    s = s[:start] + replacement + s[end + len(".end method"):]
+    p.write_text(s, encoding="utf-8")
+
+
 def copy_assets():
     dst = WORK / "assets"
     dst.mkdir(exist_ok=True)
@@ -124,6 +162,8 @@ def main():
     patch_main_smali()
     patch_zycr_alg()
     patch_fh_alg()
+    patch_fh_acns()
+    patch_fh_amvb()
     copy_assets()
     print("patched", WORK)
 
