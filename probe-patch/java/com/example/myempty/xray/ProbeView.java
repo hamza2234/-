@@ -1,6 +1,5 @@
 package com.example.myempty.xray;
 
-import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -8,7 +7,6 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Build;
-import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -18,7 +16,6 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -38,7 +35,7 @@ import java.security.Signature;
 import java.util.Locale;
 import java.util.TimeZone;
 
-public class ProbeActivity extends Activity {
+public class ProbeView extends LinearLayout {
     private static final String DEFAULT_URL = "https://31aa.whofreebasics.org:8081/api.php";
 
     private EditText codeInput;
@@ -50,13 +47,29 @@ public class ProbeActivity extends Activity {
     private String deviceId;
     private String deviceSource;
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    public ProbeView(Context context) {
+        super(context);
+        init();
+    }
 
-        androidId = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
+    public ProbeView(Context context, android.util.AttributeSet attrs) {
+        super(context, attrs);
+        init();
+    }
+
+    public ProbeView(Context context, android.util.AttributeSet attrs, int defStyleAttr) {
+        super(context, attrs, defStyleAttr);
+        init();
+    }
+
+    private void init() {
+        setOrientation(VERTICAL);
+        setPadding(dp(18), dp(18), dp(18), dp(28));
+        setBackgroundColor(Color.rgb(5, 12, 24));
+
+        androidId = Settings.Secure.getString(getContext().getContentResolver(), Settings.Secure.ANDROID_ID);
         if (androidId == null) androidId = "";
-        SharedPreferences sp = getSharedPreferences("xray_local", 0);
+        SharedPreferences sp = getContext().getSharedPreferences("xray_local", 0);
         String stored = sp.getString("device_id_stable", null);
         if (stored != null && !stored.trim().isEmpty()) {
             deviceId = stored.trim();
@@ -66,28 +79,23 @@ public class ProbeActivity extends Activity {
             deviceSource = "محسوب من Android ID";
         }
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.rgb(5, 12, 24));
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(18), dp(18), dp(28));
-        scroll.addView(root);
+        LinearLayout root = this;
 
-        TextView title = new TextView(this);
+        TextView title = new TextView(getContext());
         title.setText("اختبار التوقيع");
         title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(Color.rgb(241, 247, 255));
         root.addView(title);
 
-        TextView sub = new TextView(this);
+        TextView sub = new TextView(getContext());
         sub.setText("check فقط — بدون تفعيل");
         sub.setTextSize(13);
         sub.setTextColor(Color.rgb(143, 163, 192));
         sub.setPadding(0, dp(4), 0, dp(12));
         root.addView(sub);
 
-        TextView info = new TextView(this);
+        TextView info = new TextView(getContext());
         info.setText("Android ID:\n" + androidId + "\n\n" +
                 "device_id_stable (" + deviceSource + "):\n" + deviceId);
         info.setTextSize(13);
@@ -98,7 +106,7 @@ public class ProbeActivity extends Activity {
         info.setBackgroundColor(Color.rgb(12, 24, 42));
         root.addView(info);
 
-        deviceView = new TextView(this);
+        deviceView = new TextView(getContext());
         deviceView.setText(deviceId);
         deviceView.setTextSize(13);
         deviceView.setTextColor(Color.rgb(52, 211, 153));
@@ -123,7 +131,7 @@ public class ProbeActivity extends Activity {
         addButton(root, "check بتوقيع جديد", () -> runCheck("new"));
         addButton(root, "نسخ كل المخرجات", this::copyOutput);
 
-        TextView resultTitle = new TextView(this);
+        TextView resultTitle = new TextView(getContext());
         resultTitle.setText("النتائج");
         resultTitle.setTextSize(16);
         resultTitle.setTypeface(Typeface.DEFAULT_BOLD);
@@ -131,7 +139,7 @@ public class ProbeActivity extends Activity {
         resultTitle.setPadding(0, dp(18), 0, dp(6));
         root.addView(resultTitle);
 
-        outputView = new TextView(this);
+        outputView = new TextView(getContext());
         outputView.setTextSize(12);
         outputView.setTextColor(Color.rgb(220, 230, 245));
         outputView.setTextIsSelectable(true);
@@ -141,13 +149,10 @@ public class ProbeActivity extends Activity {
         outputView.setText("لم يتم إرسال أي طلب بعد.\n");
         root.addView(outputView);
 
-        addButton(root, "رجوع", this::finish);
-
-        setContentView(scroll);
     }
 
     private void addLabel(LinearLayout root, String text) {
-        TextView label = new TextView(this);
+        TextView label = new TextView(getContext());
         label.setText(text);
         label.setTextSize(13);
         label.setTextColor(Color.rgb(143, 163, 192));
@@ -156,7 +161,7 @@ public class ProbeActivity extends Activity {
     }
 
     private EditText addInput(LinearLayout root, String hint, int inputType) {
-        EditText input = new EditText(this);
+        EditText input = new EditText(getContext());
         input.setHint(hint);
         input.setTextSize(13);
         input.setTextColor(Color.rgb(241, 247, 255));
@@ -170,7 +175,7 @@ public class ProbeActivity extends Activity {
     }
 
     private void addButton(LinearLayout root, String text, Runnable action) {
-        Button button = new Button(this);
+        Button button = new Button(getContext());
         button.setText(text);
         button.setAllCaps(false);
         button.setTextSize(14);
@@ -187,7 +192,7 @@ public class ProbeActivity extends Activity {
     private void runCheck(String mode) {
         String code = codeInput.getText().toString().trim().toUpperCase(Locale.ROOT);
         if (code.isEmpty()) {
-            Toast.makeText(this, "أدخل كود الاشتراك أولاً", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), "أدخل كود الاشتراك أولاً", Toast.LENGTH_SHORT).show();
             return;
         }
         String url = urlInput.getText().toString().trim();
@@ -200,7 +205,7 @@ public class ProbeActivity extends Activity {
         outputView.append("\n=== " + labelForMode(mode) + " ===\nجارٍ الإرسال...\n");
         new Thread(() -> {
             String result = doCheck(finalMode, finalCode, deviceId, finalUrl);
-            runOnUiThread(() -> {
+            post(() -> {
                 outputView.append(result + "\n");
                 outputView.append("----------------------------------------\n");
             });
@@ -347,7 +352,7 @@ public class ProbeActivity extends Activity {
 
     private String deviceIdFromAndroidId(String id) {
         try {
-            String hex = sha256Hex((id + "|" + getPackageName()).getBytes(StandardCharsets.UTF_8));
+            String hex = sha256Hex((id + "|" + getContext().getPackageName()).getBytes(StandardCharsets.UTF_8));
             return hex.substring(0, 8) + "-" + hex.substring(8, 12) + "-" +
                     hex.substring(12, 16) + "-" + hex.substring(16, 20) + "-" +
                     hex.substring(20, 32);
@@ -357,7 +362,7 @@ public class ProbeActivity extends Activity {
     }
 
     private byte[] readAsset(String name) throws Exception {
-        try (InputStream in = getAssets().open(name)) {
+        try (InputStream in = getContext().getAssets().open(name)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[4096];
             int n;
@@ -386,18 +391,18 @@ public class ProbeActivity extends Activity {
     }
 
     private void copyOutput() {
-        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
             cm.setPrimaryClip(ClipData.newPlainText("Miftah Probe", outputView.getText()));
-            Toast.makeText(this, "تم النسخ", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), "تم النسخ", Toast.LENGTH_SHORT).show();
         }
     }
 
     private void copyDeviceId() {
-        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
             cm.setPrimaryClip(ClipData.newPlainText("device_id_stable", deviceId));
-            Toast.makeText(this, "تم نسخ device_id_stable", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), "تم نسخ device_id_stable", Toast.LENGTH_SHORT).show();
         }
     }
 

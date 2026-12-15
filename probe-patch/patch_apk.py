@@ -30,18 +30,13 @@ def patch_manifest():
 def patch_layout():
     p = WORK / "res" / "layout" / "activity_main.xml"
     s = p.read_text(encoding="utf-8")
-    if 'android:onClick="openProbe"' in s:
+    if "com.example.myempty.xray.ProbeView" in s:
         return
     marker = '<TextView android:textSize="11.0sp" android:textColor="#ff5a6b87" android:gravity="center" android:id="@id/buildTag"'
-    card = '''        <LinearLayout android:orientation="vertical" android:background="@drawable/xray_card" android:padding="18.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="14.0dip">
-            <TextView android:textSize="16.0sp" android:textStyle="bold" android:textColor="#fff1f7ff" android:layout_width="fill_parent" android:layout_height="wrap_content" android:text="اختبار التوقيع" />
-            <TextView android:textSize="12.0sp" android:textColor="#ff8fa3c0" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="6.0dip" android:text="يعرض Android ID و device_id_stable تلقائياً، وينفذ check فقط." />
-            <Button android:textColor="#ff04231f" android:background="@drawable/xray_button" android:onClick="openProbe" android:layout_width="fill_parent" android:layout_height="50.0dip" android:layout_marginTop="12.0dip" android:text="فتح اختبار التوقيع" android:textAllCaps="false" />
-        </LinearLayout>
-'''
+    probe = '        <com.example.myempty.xray.ProbeView android:layout_width="fill_parent" android:layout_height="wrap_content" />\n'
     if marker not in s:
         raise SystemExit("buildTag marker not found")
-    s = s.replace(marker, card + marker, 1)
+    s = s.replace(marker, probe + marker, 1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -157,9 +152,7 @@ def copy_assets():
 
 
 def main():
-    patch_manifest()
     patch_layout()
-    patch_main_smali()
     patch_zycr_alg()
     patch_fh_alg()
     patch_fh_acns()
