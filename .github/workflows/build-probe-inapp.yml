@@ -32,7 +32,7 @@ jobs:
           java -jar apktool.jar d -f -o work modified/miftah-v8.5-signer-notalsec.apk
           python3 probe-patch/patch_apk.py work
           mkdir -p classes dex
-          javac -source 17 -target 17 \
+          javac --release 8 \
             -cp "$ANDROID_HOME/platforms/android-30/android.jar" \
             -d classes probe-patch/java/com/example/myempty/xray/ProbeActivity.java
           "$ANDROID_HOME/build-tools/30.0.3/d8" \
