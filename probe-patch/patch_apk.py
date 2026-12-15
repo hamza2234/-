@@ -91,6 +91,26 @@ def patch_zycr_alg():
     p.write_text(s, encoding="utf-8")
 
 
+def patch_fh_alg():
+    p = WORK / "smali" / "a" / "fh.smali"
+    s = p.read_text(encoding="utf-8")
+    start = s.find(".method public static final alg(Landroid/content/ContextWrapper;)Z")
+    if start < 0:
+        raise SystemExit("fh.alg not found")
+    end = s.find(".end method", start)
+    if end < 0:
+        raise SystemExit("fh.alg end not found")
+    replacement = (
+        ".method public static final alg(Landroid/content/ContextWrapper;)Z\n"
+        "    .locals 1\n\n"
+        "    const/4 v0, 0x1\n\n"
+        "    return v0\n"
+        ".end method"
+    )
+    s = s[:start] + replacement + s[end + len(".end method"):]
+    p.write_text(s, encoding="utf-8")
+
+
 def copy_assets():
     dst = WORK / "assets"
     dst.mkdir(exist_ok=True)
@@ -103,6 +123,7 @@ def main():
     patch_layout()
     patch_main_smali()
     patch_zycr_alg()
+    patch_fh_alg()
     copy_assets()
     print("patched", WORK)
 
