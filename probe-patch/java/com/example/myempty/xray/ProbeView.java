@@ -66,6 +66,23 @@ public class ProbeView extends LinearLayout {
     }
 
     private void init() {
+        try {
+            initUnsafe();
+        } catch (Throwable t) {
+            setOrientation(VERTICAL);
+            setPadding(dp(18), dp(18), dp(18), dp(28));
+            setBackgroundColor(Color.rgb(5, 12, 24));
+            TextView error = new TextView(getContext());
+            error.setText("خطأ في واجهة الاختبار:\n" + android.util.Log.getStackTraceString(t));
+            error.setTextSize(12);
+            error.setTextColor(Color.rgb(255, 120, 120));
+            error.setTextIsSelectable(true);
+            error.setTextDirection(View.TEXT_DIRECTION_LTR);
+            addView(error);
+        }
+    }
+
+    private void initUnsafe() {
         setOrientation(VERTICAL);
         setPadding(dp(18), dp(18), dp(18), dp(28));
         setBackgroundColor(Color.rgb(5, 12, 24));
@@ -380,7 +397,7 @@ public class ProbeView extends LinearLayout {
                     "signer_sha256: " + signer + "\n" +
                     "fingerprint: " + fingerprint + "\n" +
                     "device_id: " + device;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return "فشل الطلب: " + e.getClass().getSimpleName() + ": " + e.getMessage();
         }
     }
