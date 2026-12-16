@@ -48,6 +48,7 @@ public class ProbeView extends LinearLayout {
     private String androidId;
     private String deviceId;
     private String deviceSource;
+    private volatile boolean codeCheckedOk = false;
 
     public ProbeView(Context context) {
         super(context);
@@ -122,6 +123,11 @@ public class ProbeView extends LinearLayout {
         deviceView.setTextDirection(View.TEXT_DIRECTION_LTR);
         deviceView.setPadding(dp(12), dp(10), dp(12), dp(10));
         deviceView.setBackgroundColor(Color.rgb(12, 24, 42));
+        deviceView.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) { codeCheckedOk = false; }
+            public void afterTextChanged(android.text.Editable s) {}
+        });
         root.addView(deviceView);
 
         addButton(root, "نسخ device_id_stable", this::copyDeviceId);
@@ -129,13 +135,18 @@ public class ProbeView extends LinearLayout {
         addLabel(root, "كود الاشتراك");
         codeInput = addInput(root, "XR-...", InputType.TYPE_CLASS_TEXT);
         codeInput.setTextDirection(View.TEXT_DIRECTION_LTR);
+        codeInput.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) { codeCheckedOk = false; }
+            public void afterTextChanged(android.text.Editable s) {}
+        });
 
         addLabel(root, "عنوان اللوحة");
         urlInput = addInput(root, DEFAULT_URL, InputType.TYPE_TEXT_VARIATION_URI);
         urlInput.setTextDirection(View.TEXT_DIRECTION_LTR);
 
         TextView warn = new TextView(getContext());
-        warn.setText("زر التفعيل الحقيقي يرسل نفس طلب التطبيق. إذا كان الكود صالحاً فقد يُربط بالجهاز. استخدمه للكود المرفوض فقط.");
+        warn.setText("لن يعمل زر التفعيل قبل فحص ناجح. افحص الكود أولاً — الفحص لا يستهلك الكود، والتفعيل قد يربطه بالجهاز.");
         warn.setTextSize(12);
         warn.setTextColor(Color.rgb(251, 191, 36));
         warn.setPadding(0, dp(10), 0, dp(4));
@@ -221,6 +232,14 @@ public class ProbeView extends LinearLayout {
         String url = urlInput.getText().toString().trim();
         if (url.isEmpty()) url = DEFAULT_URL;
 
+        boolean isActivation = mode.startsWith("activate") || "app".equals(mode);
+        if (isActivation && !codeCheckedOk) {
+            Toast.makeText(getContext(),
+                    "افحص الكود أولاً — الفحص لا يستهلك الكود. لن أفعّل قبل فحص ناجح.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
         final String finalUrl = url;
         final String finalCode = code;
         final String finalMode = mode;
@@ -229,6 +248,10 @@ public class ProbeView extends LinearLayout {
         outputView.setText("=== " + labelForMode(mode) + " ===\nجارٍ الإرسال...\n");
         new Thread(() -> {
             String result = doCheck(finalMode, finalCode, finalDevice, finalUrl);
+            if (finalMode.startsWith("check")) {
+                codeCheckedOk = (result.contains("\"ok\":true") || result.contains("\"ok\": true"))
+                        && !result.toLowerCase(Locale.ROOT).contains("\"valid\":false");
+            }
             post(() -> {
                 outputView.append(result + "\n");
                 outputView.append("----------------------------------------\n");
