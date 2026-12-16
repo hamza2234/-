@@ -230,16 +230,19 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         addButton(root, "نسخ تكوين محمول (VLESS مباشر)", this::copyPortableConfig);
         addButton(root, "نسخ مشفر (AES-GCM)", this::copyEncryptedConfig);
 
-        addLabel(root, "التثبيت التلقائي");
+        addLabel(root, "خيارات السقف");
         TextView autoHint = new TextView(getContext());
-        autoHint.setText("مفعل: التطبيق يرسل 0 في كل مزامنة ويحافظ على الرصيد الحالي. لا يحتاج أي زر.");
+        autoHint.setText("اختر السقف. 2 GB أقل من رصيدك الحالي ولن ينقصه. 10 و20 يرفعان الرصيد مرة واحدة ثم يثبتانه.");
         autoHint.setTextSize(12);
-        autoHint.setTextColor(Color.rgb(52, 211, 153));
+        autoHint.setTextColor(Color.rgb(251, 191, 36));
         autoHint.setPadding(0, dp(8), 0, dp(4));
         root.addView(autoHint);
 
+        addButton(root, "تلقائي — الرصيد الحالي", () -> setAutoTarget(0L));
+        addButton(root, "السقف 2 GB", () -> setAutoTarget(2000000000L));
+        addButton(root, "السقف 10 GB", () -> setAutoTarget(10000000000L));
+        addButton(root, "السقف 20 GB", () -> setAutoTarget(20000000000L));
         addButton(root, "استعلام عن الرصيد", this::queryUsage);
-        addButton(root, "اختبار منع الزيادة (يجب أن يرسل 0)", this::testPeriodicClamp);
         addButton(root, "نسخ المخرجات", this::copyOutput);
         }
 
@@ -1122,6 +1125,77 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         }).start();
     }
 
+    private void setAutoTarget(long targetBytes) {
+        Context ctx = getContext();
+        SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
+        setStatus("جارٍ ضبط السقف...", Color.rgb(251, 191, 36));
+        outputView.setText("=== ضبط السقف ===\nجارٍ قراءة الرصيد الحالي...\n");
+        new Thread(() -> {
+            long before = -1L;
+            long after = -1L;
+            long target = targetBytes;
+            long sent = 0L;
+            long actual = -1L;
+            String error = null;
+            try {
+                sendUsage(ctx, 0L);
+                before = prefs.getLong("usage_used_bytes", -1L);
+                if (before < 0) {
+                    throw new IllegalStateException("تعذر قراءة رصيد السيرفر");
+                }
+                if (target <= 0) {
+                    target = before;
+                }
+                prefs.edit()
+                        .putBoolean("usage_auto_freeze", true)
+                        .putLong("usage_auto_target_bytes", target)
+                        .putLong("usage_cap_bytes", target)
+                        .apply();
+                sent = Math.max(0L, target - before);
+                if (sent > 0) {
+                    sendUsage(ctx, sent);
+                    after = prefs.getLong("usage_used_bytes", -1L);
+                    actual = prefs.getLong("last_usage_raw", -1L);
+                } else {
+                    after = before;
+                    actual = 0L;
+                }
+            } catch (Throwable t) {
+                error = t.getClass().getSimpleName() + ": " + t.getMessage();
+            }
+            long finalBefore = before;
+            long finalAfter = after;
+            long finalTarget = target;
+            long finalSent = sent;
+            long finalActual = actual;
+            String failure = error;
+            outputView.post(() -> {
+                StringBuilder out = new StringBuilder();
+                out.append("=== ضبط السقف ===\n");
+                out.append("الرصيد قبل: ").append(finalBefore >= 0 ? sizeText(finalBefore) : "غير معروف").append("\n");
+                out.append("السقف المطلوب: ").append(finalTarget > 0 ? sizeText(finalTarget) : "تلقائي").append("\n");
+                out.append("الزيادة المرسلة: ").append(sizeText(finalSent)).append("\n");
+                out.append("القيمة التي وصلت: ").append(finalActual >= 0 ? sizeText(finalActual) : "غير معروفة").append("\n");
+                out.append("الرصيد بعد: ").append(finalAfter >= 0 ? sizeText(finalAfter) : "غير معروف").append("\n");
+                if (failure != null) {
+                    out.append("الحالة: فشل — ").append(failure).append("\n");
+                    setStatus("فشل ضبط السقف — راجع التفاصيل", Color.rgb(248, 113, 113));
+                } else if (finalBefore > finalTarget) {
+                    out.append("الحالة: الهدف أقل من الرصيد الحالي؛ لا يمكن إنقاصه من التطبيق.\n");
+                    out.append("سيُطبق الهدف تلقائياً إذا صفّر السيرفر الرصيد.\n");
+                    setStatus("الهدف أقل من الرصيد — يحتاج تصفير السيرفر", Color.rgb(248, 113, 113));
+                } else if (finalAfter == finalTarget && finalActual == finalSent) {
+                    out.append("الحالة: ناجح — السقف مضبوط. المزامنة القادمة ترسل 0.\n");
+                    setStatus("ناجح — السقف مضبوط تلقائياً", Color.rgb(52, 211, 153));
+                } else {
+                    out.append("الحالة: لم يضبط — راجع القيم.\n");
+                    setStatus("لم يضبط — أعد المحاولة", Color.rgb(248, 113, 113));
+                }
+                outputView.setText(out.toString());
+            });
+        }).start();
+    }
+
     private void lockAboveCurrent() {
         lockAboveCurrent(1000000L);
     }
@@ -1379,7 +1453,8 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
             long quota = after.getLong("usage_quota_bytes", -1L);
             long usedNow = after.getLong("usage_used_bytes", -1L);
             boolean auto = after.getBoolean("usage_auto_freeze", true);
-            long cap = auto ? usedNow : after.getLong("usage_cap_bytes", 0L);
+            long target = after.getLong("usage_auto_target_bytes", 0L);
+            long cap = auto ? (target > 0 ? target : usedNow) : after.getLong("usage_cap_bytes", 0L);
             String failure = error;
             outputView.post(() -> {
                 StringBuilder out = new StringBuilder();
@@ -1389,12 +1464,24 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                     out.append("إجمالي الباقة: ").append(sizeText(quota)).append("\n");
                 }
                 out.append("التثبيت التلقائي: ").append(auto ? "مفعل" : "متوقف").append("\n");
+                if (target > 0) {
+                    out.append("السقف المطلوب: ").append(sizeText(target)).append("\n");
+                }
                 if (cap > 0) {
                     out.append("السقف الحالي: ").append(sizeText(cap)).append("\n");
                 }
                 if (failure != null) {
                     out.append("الحالة: فشل — ").append(failure).append("\n");
                     setStatus("فشل الاستعلام — راجع التفاصيل", Color.rgb(248, 113, 113));
+                } else if (auto && target > 0 && usedNow > target) {
+                    out.append("الحالة: الهدف أقل من الرصيد — لا يمكن إنقاصه من التطبيق.\n");
+                    setStatus("الهدف أقل من الرصيد — يحتاج تصفير السيرفر", Color.rgb(248, 113, 113));
+                } else if (auto && target > 0 && usedNow == target) {
+                    out.append("الحالة: ناجح — الرصيد ثابت عند السقف المطلوب.\n");
+                    setStatus("ناجح — الرصيد ثابت عند السقف", Color.rgb(52, 211, 153));
+                } else if (auto && target > 0 && usedNow < target) {
+                    out.append("الحالة: تحت السقف — سيُرفع تلقائياً حتى ").append(sizeText(target)).append(".\n");
+                    setStatus("تحت السقف — سيُضبط تلقائياً", Color.rgb(251, 191, 36));
                 } else if (auto && usedNow >= 0) {
                     out.append("الحالة: ناجح — التثبيت التلقائي يمنع زيادة الرصيد.\n");
                     setStatus("ناجح — التثبيت التلقائي يعمل", Color.rgb(52, 211, 153));

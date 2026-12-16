@@ -33,8 +33,8 @@ def patch_manifest():
 def patch_version():
     p = WORK / "apktool.yml"
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"versionCode:\s*\d+", "versionCode: 107", s, count=1)
-    s = re.sub(r"versionName:\s*\S+", "versionName: 10.7-mazaj", s, count=1)
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 108", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 10.8-mazaj", s, count=1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -289,7 +289,7 @@ def patch_usage_override():
     if end < 0:
         raise SystemExit("kc0.am end not found")
     body = s[start:end]
-    body = body.replace("    .locals 9", "    .locals 14", 1)
+    body = body.replace("    .locals 9", "    .locals 15", 1)
     anchor = "    move-result-wide v1\n"
     pos = body.find(anchor)
     if pos < 0:
@@ -330,7 +330,23 @@ def patch_usage_override():
         '    invoke-interface {v9, v10, v11}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z\n\n'
         '    move-result v10\n\n'
         '    if-eqz v10, :cond_auto_off\n\n'
-        '    move-wide v1, v6\n\n'
+        '    const-string v10, "usage_auto_target_bytes"\n\n'
+        '    const-wide/16 v11, 0x0\n\n'
+        '    invoke-interface {v9, v10, v11, v12}, Landroid/content/SharedPreferences;->getLong(Ljava/lang/String;J)J\n\n'
+        '    move-result-wide v13\n\n'
+        '    const-string v10, "usage_used_bytes"\n\n'
+        '    const-wide/16 v11, 0x0\n\n'
+        '    invoke-interface {v9, v10, v11, v12}, Landroid/content/SharedPreferences;->getLong(Ljava/lang/String;J)J\n\n'
+        '    move-result-wide v10\n\n'
+        '    sub-long v13, v13, v10\n\n'
+        '    const-wide/16 v10, 0x0\n\n'
+        '    cmp-long v10, v13, v10\n\n'
+        '    if-lez v10, :cond_auto_zero\n\n'
+        '    move-wide v1, v13\n\n'
+        '    goto :cond_cap\n\n'
+        '    :cond_auto_zero\n\n'
+        '    const-wide/16 v1, 0x0\n\n'
+        '    goto :cond_cap\n\n'
         '    :cond_auto_off\n\n'
         '    const-string v10, "usage_cap_raw_bytes"\n\n'
         '    const-wide/16 v11, -0x1\n\n'
