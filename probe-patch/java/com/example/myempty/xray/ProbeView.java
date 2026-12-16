@@ -146,6 +146,7 @@ public class ProbeView extends LinearLayout {
         addButton(root, "إرسال تفعيل — بدون توقيع (غالباً مرفوض)", () -> runCheck("activate-no"));
         addButton(root, "إرسال تفعيل حقيقي — scheme 1", () -> runCheck("activate-s1"));
         addButton(root, "إرسال تفعيل حقيقي — scheme 2", () -> runCheck("activate-s2"));
+        addButton(root, "إرسال عبر دالة التطبيق نفسها (الأدق)", () -> runCheck("app"));
         addButton(root, "نسخ آخر رد", this::copyOutput);
 
         TextView resultTitle = new TextView(getContext());
@@ -235,10 +236,12 @@ public class ProbeView extends LinearLayout {
         if ("activate-s1".equals(mode)) return "تفعيل حقيقي — scheme 1";
         if ("activate-s2".equals(mode)) return "تفعيل حقيقي — scheme 2";
         if ("check-s1".equals(mode)) return "فحص — scheme 1";
+        if ("app".equals(mode)) return "تفعيل عبر دالة التطبيق نفسها";
         return "فحص — scheme 2";
     }
 
     private String doCheck(String mode, String code, String device, String url) {
+        if ("app".equals(mode)) return appActivate(code);
         try {
             boolean activate = mode.startsWith("activate");
             boolean noSign = "no".equals(mode) || "activate-no".equals(mode);
@@ -339,6 +342,39 @@ public class ProbeView extends LinearLayout {
                     "device_id: " + device;
         } catch (Exception e) {
             return "فشل الطلب: " + e.getClass().getSimpleName() + ": " + e.getMessage();
+        }
+    }
+
+    private String appActivate(String code) {
+        try {
+            Class<?> z2 = Class.forName("a.z2");
+            java.lang.reflect.Field lastBody = z2.getDeclaredField("lastBody");
+            lastBody.setAccessible(true);
+            lastBody.set(null, null);
+
+            Method asw = z2.getMethod("asw", Context.class, String.class);
+            asw.invoke(null, getContext(), code);
+
+            Method aqv = z2.getMethod("aqv", Context.class, String.class, boolean.class, JSONObject.class);
+            Object result = aqv.invoke(null, getContext(), "activate", false, null);
+            String raw = (String) lastBody.get(null);
+            if (raw == null || raw.isEmpty()) raw = "<لا يوجد رد خام>";
+            return "HTTP: عبر aqv\nالرد الخام:\n" + raw + "\nالنتيجة: " + result;
+        } catch (Throwable t) {
+            Throwable cause = t;
+            if (t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null) {
+                cause = t.getCause();
+            }
+            String raw = null;
+            try {
+                Class<?> z2 = Class.forName("a.z2");
+                java.lang.reflect.Field lastBody = z2.getDeclaredField("lastBody");
+                lastBody.setAccessible(true);
+                raw = (String) lastBody.get(null);
+            } catch (Throwable ignored) {
+            }
+            return "فشل عبر aqv: " + cause.getClass().getSimpleName() + ": " + cause.getMessage()
+                    + "\nالرد الخام:\n" + (raw == null || raw.isEmpty() ? "<لا يوجد رد خام>" : raw);
         }
     }
 
