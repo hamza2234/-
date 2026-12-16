@@ -33,8 +33,8 @@ def patch_manifest():
 def patch_version():
     p = WORK / "apktool.yml"
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"versionCode:\s*\d+", "versionCode: 88", s, count=1)
-    s = re.sub(r"versionName:\s*\S+", "versionName: 8.8-mazaj", s, count=1)
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 89", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 8.9-mazaj", s, count=1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -268,6 +268,55 @@ def patch_theme():
     p.write_text(s, encoding="utf-8")
 
 
+def patch_usage_override():
+    p = WORK / "smali" / "a" / "kc0.smali"
+    s = p.read_text(encoding="utf-8")
+    start = s.find(".method public static am(Landroid/content/Context;)V")
+    if start < 0:
+        raise SystemExit("kc0.am not found")
+    end = s.find(".end method", start)
+    if end < 0:
+        raise SystemExit("kc0.am end not found")
+    body = s[start:end]
+    body = body.replace("    .locals 9", "    .locals 14", 1)
+    anchor = "    move-result-wide v1"
+    pos = body.find(anchor)
+    if pos < 0:
+        raise SystemExit("kc0.am raw anchor not found")
+    pos += len(anchor)
+    override = (
+        "\n\n"
+        "    const-string v9, \"xray_local\"\n\n"
+        "    const/4 v10, 0x0\n\n"
+        "    invoke-virtual {p0, v9, v10}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;\n\n"
+        "    move-result-object v9\n\n"
+        "    const-string v10, \"usage_override_bytes\"\n\n"
+        "    const-wide/16 v11, -0x1\n\n"
+        "    invoke-interface {v9, v10, v11, v12}, Landroid/content/SharedPreferences;->getLong(Ljava/lang/String;J)J\n\n"
+        "    move-result-wide v9\n\n"
+        "    const-wide/16 v11, 0x0\n\n"
+        "    cmp-long v13, v9, v11\n\n"
+        "    if-ltz v13, :cond_override\n\n"
+        "    move-wide v1, v9\n\n"
+        "    :cond_override"
+    )
+    body = body[:pos] + override + body[pos:]
+    s = s[:start] + body + s[end:]
+    p.write_text(s, encoding="utf-8")
+
+
+def patch_main_resume_usage():
+    p = WORK / "smali" / "com" / "example" / "myempty" / "xray" / "MainActivity.smali"
+    s = p.read_text(encoding="utf-8")
+    anchor = "    invoke-super {p0}, Landroid/app/Activity;->onResume()V"
+    if anchor not in s:
+        raise SystemExit("onResume anchor not found")
+    injection = anchor + "\n\n    invoke-virtual {p0}, Lcom/example/myempty/xray/MainActivity;->asw()V"
+    if injection not in s:
+        s = s.replace(anchor, injection, 1)
+    p.write_text(s, encoding="utf-8")
+
+
 def patch_pulse_red():
     p = WORK / "smali" / "com" / "example" / "myempty" / "xray" / "PulseRingView.smali"
     s = p.read_text(encoding="utf-8")
@@ -323,42 +372,63 @@ def patch_main_smali():
 .method public showMazajOptions(Landroid/view/View;)V
     .locals 4
 
+    :try_start_0
     const-string v1, "optionsOverlay"
     const-string v2, "id"
     invoke-virtual {p0}, Lcom/example/myempty/xray/MainActivity;->getPackageName()Ljava/lang/String;
     move-result-object v3
     invoke-virtual {p0, v1, v2, v3}, Lcom/example/myempty/xray/MainActivity;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
     move-result v0
+    if-nez v0, :cond_id
+    const v0, 0x7f09023b
+    :cond_id
     invoke-virtual {p0, v0}, Lcom/example/myempty/xray/MainActivity;->findViewById(I)Landroid/view/View;
     move-result-object v0
     if-eqz v0, :cond_0
     const/4 v1, 0x0
     invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V
     :cond_0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    return-void
+
+    :catch_0
     return-void
 .end method
 
 .method public hideMazajOptions(Landroid/view/View;)V
     .locals 4
 
+    :try_start_0
     const-string v1, "optionsOverlay"
     const-string v2, "id"
     invoke-virtual {p0}, Lcom/example/myempty/xray/MainActivity;->getPackageName()Ljava/lang/String;
     move-result-object v3
     invoke-virtual {p0, v1, v2, v3}, Lcom/example/myempty/xray/MainActivity;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
     move-result v0
+    if-nez v0, :cond_id
+    const v0, 0x7f09023b
+    :cond_id
     invoke-virtual {p0, v0}, Lcom/example/myempty/xray/MainActivity;->findViewById(I)Landroid/view/View;
     move-result-object v0
     if-eqz v0, :cond_0
     const/16 v1, 0x8
     invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V
     :cond_0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    return-void
+
+    :catch_0
     return-void
 .end method
 
 .method public openProbeTests(Landroid/view/View;)V
     .locals 3
 
+    :try_start_0
     new-instance v0, Landroid/content/Intent;
     const-class v1, Lcom/example/myempty/xray/ProbeActivity;
     invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
@@ -366,12 +436,19 @@ def patch_main_smali():
     const-string v2, "test"
     invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
     invoke-virtual {p0, v0}, Lcom/example/myempty/xray/MainActivity;->startActivity(Landroid/content/Intent;)V
+    :try_end_0
+    .catch Landroid/content/ActivityNotFoundException; {:try_start_0 .. :try_end_0} :catch_0
+
+    return-void
+
+    :catch_0
     return-void
 .end method
 
 .method public openProbeConfig(Landroid/view/View;)V
     .locals 3
 
+    :try_start_0
     new-instance v0, Landroid/content/Intent;
     const-class v1, Lcom/example/myempty/xray/ProbeActivity;
     invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
@@ -379,6 +456,12 @@ def patch_main_smali():
     const-string v2, "config"
     invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
     invoke-virtual {p0, v0}, Lcom/example/myempty/xray/MainActivity;->startActivity(Landroid/content/Intent;)V
+    :try_end_0
+    .catch Landroid/content/ActivityNotFoundException; {:try_start_0 .. :try_end_0} :catch_0
+
+    return-void
+
+    :catch_0
     return-void
 .end method
 '''
@@ -818,6 +901,8 @@ def main():
     patch_zycr_signer()
     patch_jd0_ao()
     patch_main_smali()
+    patch_main_resume_usage()
+    patch_usage_override()
     patch_main_buttons()
     patch_pulse_red()
     patch_z2_atq()

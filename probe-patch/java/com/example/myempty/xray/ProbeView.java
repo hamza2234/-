@@ -48,6 +48,8 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     private EditText codeInput;
     private EditText urlInput;
     private EditText deviceView;
+    private EditText usageInput;
+    private EditText quotaInput;
     private TextView outputView;
     private TextView configView;
     private String mode = "all";
@@ -225,6 +227,19 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         addButton(root, "نسخ تكوين نظيف (بدون proxyfb فارغ)", this::copyCleanConfig);
         addButton(root, "نسخ تكوين محمول (VLESS مباشر)", this::copyPortableConfig);
         addButton(root, "نسخ مشفر (AES-GCM)", this::copyEncryptedConfig);
+
+        SharedPreferences usagePrefs = getContext().getSharedPreferences("xray_local", 0);
+        addLabel(root, "العداد المحلي — الجيجابايت المستهلكة");
+        usageInput = addInput(root, "مثال: 2.50", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        usageInput.setTextDirection(View.TEXT_DIRECTION_LTR);
+        usageInput.setText(gbText(usagePrefs.getLong("usage_used_bytes", 0L)));
+
+        addLabel(root, "إجمالي الباقة (جيجابايت، اختياري)");
+        quotaInput = addInput(root, "مثال: 50", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        quotaInput.setTextDirection(View.TEXT_DIRECTION_LTR);
+        quotaInput.setText(gbText(usagePrefs.getLong("usage_quota_bytes", 0L)));
+
+        addButton(root, "حفظ العداد وإرسال القيمة للوحة", this::saveUsage);
         }
 
         TextView resultTitle = new TextView(getContext());
@@ -898,6 +913,82 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         out.write(iv);
         out.write(cipherText);
         return "MFT1:" + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+    }
+
+    private String gbText(long bytes) {
+        return String.format(Locale.US, "%.2f", bytes / 1073741824.0d);
+    }
+
+    private void saveUsage() {
+        double usedGb;
+        double quotaGb;
+        try {
+            usedGb = Double.parseDouble(usageInput.getText().toString().trim().replace(',', '.'));
+            String quotaText = quotaInput.getText().toString().trim().replace(',', '.');
+            quotaGb = quotaText.isEmpty() ? 0.0d : Double.parseDouble(quotaText);
+        } catch (Throwable t) {
+            Toast.makeText(getContext(), "أدخل رقماً صحيحاً بالجيجابايت", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (Double.isNaN(usedGb) || Double.isInfinite(usedGb) || usedGb < 0
+                || Double.isNaN(quotaGb) || Double.isInfinite(quotaGb) || quotaGb < 0) {
+            Toast.makeText(getContext(), "الرقم غير صالح", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        final long usedBytes = Math.round(usedGb * 1073741824.0d);
+        final long quotaBytes = Math.round(quotaGb * 1073741824.0d);
+        final Context ctx = getContext();
+        final SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
+        final long beforeSync = prefs.getLong("usage_synced_at", 0L);
+        prefs.edit()
+                .putLong("usage_used_bytes", usedBytes)
+                .putLong("usage_quota_bytes", quotaBytes)
+                .putFloat("usage_percent", quotaBytes > 0 ? (float) ((usedBytes * 100.0d) / quotaBytes) : 0.0f)
+                .putLong("usage_override_bytes", usedBytes)
+                .apply();
+
+        outputView.setText("=== حفظ العداد ===\n"
+                + "تم الحفظ محلياً: " + gbText(usedBytes) + " GB\n"
+                + "إجمالي الباقة: " + gbText(quotaBytes) + " GB\n"
+                + "جارٍ إرسال القيمة إلى اللوحة...\n");
+
+        new Thread(() -> {
+            String error = null;
+            try {
+                Class<?> kc0 = Class.forName("a.kc0");
+                Method am = kc0.getMethod("am", Context.class);
+                am.invoke(null, ctx);
+            } catch (Throwable t) {
+                error = t.getClass().getSimpleName() + ": " + t.getMessage();
+            } finally {
+                prefs.edit().remove("usage_override_bytes").apply();
+            }
+
+            final String failure = error;
+            outputView.post(() -> {
+                SharedPreferences after = ctx.getSharedPreferences("xray_local", 0);
+                long serverQuota = after.getLong("usage_quota_bytes", -1L);
+                long serverUsed = after.getLong("usage_used_bytes", -1L);
+                long serverSynced = after.getLong("usage_synced_at", 0L);
+                float percent = after.getFloat("usage_percent", 0.0f);
+                StringBuilder out = new StringBuilder();
+                out.append("=== نتيجة حفظ العداد ===\n");
+                out.append("المحلي قبل الإرسال: ").append(gbText(usedBytes)).append(" GB\n");
+                if (failure != null) {
+                    out.append("فشل الإرسال: ").append(failure).append("\n");
+                } else if (serverSynced > beforeSync) {
+                    out.append("تم استلام رد من اللوحة بعد الإرسال.\n");
+                } else {
+                    out.append("لم يتغير وقت المزامنة؛ تحقق من الاتصال ورد اللوحة.\n");
+                }
+                out.append("قيمة اللوحة quota_bytes: ").append(serverQuota).append("\n");
+                out.append("قيمة اللوحة used_bytes: ").append(serverUsed).append("\n");
+                out.append("قيمة اللوحة usage_percent: ").append(String.format(Locale.US, "%.2f", percent)).append("\n");
+                out.append("وقت المزامنة: ").append(serverSynced).append("\n");
+                outputView.setText(out.toString());
+            });
+        }).start();
     }
 
     private void copyText(String text, String label) {
