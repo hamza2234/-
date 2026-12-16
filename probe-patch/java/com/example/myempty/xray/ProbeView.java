@@ -22,8 +22,10 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Method;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -69,14 +71,19 @@ public class ProbeView extends LinearLayout {
 
         androidId = Settings.Secure.getString(getContext().getContentResolver(), Settings.Secure.ANDROID_ID);
         if (androidId == null) androidId = "";
-        SharedPreferences sp = getContext().getSharedPreferences("xray_local", 0);
-        String stored = sp.getString("device_id_stable", null);
-        if (stored != null && !stored.trim().isEmpty()) {
-            deviceId = stored.trim();
-            deviceSource = "المخزن في التطبيق";
+        deviceId = appString("alg");
+        if (deviceId != null && !deviceId.trim().isEmpty()) {
+            deviceSource = "z2.alg (نفس التطبيق)";
         } else {
-            deviceId = deviceIdFromAndroidId(androidId);
-            deviceSource = "محسوب من Android ID";
+            SharedPreferences sp = getContext().getSharedPreferences("xray_local", 0);
+            String stored = sp.getString("device_id_stable", null);
+            if (stored != null && !stored.trim().isEmpty()) {
+                deviceId = stored.trim();
+                deviceSource = "المخزن في التطبيق";
+            } else {
+                deviceId = deviceIdFromAndroidId(androidId);
+                deviceSource = "محسوب من Android ID";
+            }
         }
 
         LinearLayout root = this;
@@ -231,11 +238,22 @@ public class ProbeView extends LinearLayout {
         try {
             boolean activate = mode.startsWith("activate");
             boolean noSign = "no".equals(mode) || "activate-no".equals(mode);
-            String asset = "original".equals(mode)
-                    ? "probe_original_cert.der" : "probe_new_cert.der";
-            byte[] cert = readAsset(asset);
-            String signer = sha256Hex(cert);
-            String fingerprint = sha256Hex((androidId + "|" + Build.FINGERPRINT).getBytes(StandardCharsets.UTF_8));
+            String actualDevice = appString("alg");
+            if (actualDevice != null && !actualDevice.isEmpty()) device = actualDevice;
+            String signer = appString("atq");
+            String fingerprint = appString("ak");
+            if (signer == null || signer.isEmpty()) {
+                String asset = "original".equals(mode)
+                        ? "probe_original_cert.der" : "probe_new_cert.der";
+                signer = sha256Hex(readAsset(asset));
+            }
+            if (fingerprint == null || fingerprint.isEmpty()) {
+                fingerprint = sha256Hex((androidId + "|" + Build.FINGERPRINT).getBytes(StandardCharsets.UTF_8));
+            }
+            byte[] cert = appCertDer();
+            if (cert == null || cert.length == 0) {
+                cert = readAsset("probe_new_cert.der");
+            }
 
             long ts = System.currentTimeMillis() / 1000L;
             byte[] nonceBytes = new byte[18];
@@ -254,11 +272,15 @@ public class ProbeView extends LinearLayout {
             body.put("signer_sha256", signer);
             body.put("cert_der", Base64.encodeToString(cert, Base64.NO_WRAP));
 
-            KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
-            kpg.initialize(2048);
-            KeyPair kp = kpg.generateKeyPair();
+            KeyPair kp = appKeyPair();
+            if (kp == null) {
+                KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
+                kpg.initialize(2048);
+                kp = kpg.generateKeyPair();
+            }
             body.put("public_key", Base64.encodeToString(kp.getPublic().getEncoded(), Base64.NO_WRAP));
-            body.put("device", buildDeviceJson(fingerprint));
+            JSONObject deviceJson = appDeviceJson();
+            body.put("device", deviceJson != null ? deviceJson : buildDeviceJson(fingerprint));
 
             HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setRequestMethod("POST");
@@ -293,9 +315,54 @@ public class ProbeView extends LinearLayout {
                     "الرد الخام:\n" + response + "\n" +
                     "التفسير: " + interpret(status, response) + "\n" +
                     "signer_sha256: " + signer + "\n" +
+                    "fingerprint: " + fingerprint + "\n" +
                     "device_id: " + device;
         } catch (Exception e) {
             return "فشل الطلب: " + e.getClass().getSimpleName() + ": " + e.getMessage();
+        }
+    }
+
+    private KeyPair appKeyPair() {
+        try {
+            Class<?> z2 = Class.forName("a.z2");
+            Method method = z2.getMethod("aoqi");
+            Object value = method.invoke(null);
+            return value instanceof KeyPair ? (KeyPair) value : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private String appString(String methodName) {
+        try {
+            Class<?> z2 = Class.forName("a.z2");
+            Method method = z2.getMethod(methodName, Context.class);
+            Object value = method.invoke(null, getContext());
+            return value instanceof String ? (String) value : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private JSONObject appDeviceJson() {
+        try {
+            Class<?> z2 = Class.forName("a.z2");
+            Method method = z2.getMethod("alxp", Context.class);
+            Object value = method.invoke(null, getContext());
+            return value instanceof JSONObject ? (JSONObject) value : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private byte[] appCertDer() {
+        try {
+            Class<?> jd0 = Class.forName("a.jd0");
+            Method method = jd0.getMethod("ao", File.class);
+            Object value = method.invoke(null, new File(getContext().getPackageCodePath()));
+            return value instanceof byte[] ? (byte[]) value : null;
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
