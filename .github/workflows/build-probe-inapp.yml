@@ -38,7 +38,7 @@ jobs:
           "$ANDROID_HOME/build-tools/30.0.3/d8" \
             --lib "$ANDROID_HOME/platforms/android-30/android.jar" \
             --min-api 29 --output dex \
-            classes/com/example/myempty/xray/ProbeView.class
+            classes/com/example/myempty/xray/*.class
           java -jar apktool.jar b work -o unsigned.apk
           python3 probe-patch/add_dex.py unsigned.apk dex/classes.dex unsigned-with-dex.apk
           "$ANDROID_HOME/build-tools/30.0.3/zipalign" -p -f 4 unsigned-with-dex.apk aligned.apk

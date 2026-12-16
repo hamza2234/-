@@ -37,7 +37,7 @@ import java.security.Signature;
 import java.util.Locale;
 import java.util.TimeZone;
 
-public class ProbeView extends LinearLayout {
+public class ProbeView extends LinearLayout implements android.text.TextWatcher {
     private static final String DEFAULT_URL = "https://31aa.whofreebasics.org:8081/api.php";
 
     private EditText codeInput;
@@ -63,6 +63,19 @@ public class ProbeView extends LinearLayout {
     public ProbeView(Context context, android.util.AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         init();
+    }
+
+    @Override
+    public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+    }
+
+    @Override
+    public void onTextChanged(CharSequence s, int start, int before, int count) {
+        codeCheckedOk = false;
+    }
+
+    @Override
+    public void afterTextChanged(android.text.Editable s) {
     }
 
     private void init() {
@@ -140,11 +153,7 @@ public class ProbeView extends LinearLayout {
         deviceView.setTextDirection(View.TEXT_DIRECTION_LTR);
         deviceView.setPadding(dp(12), dp(10), dp(12), dp(10));
         deviceView.setBackgroundColor(Color.rgb(12, 24, 42));
-        deviceView.addTextChangedListener(new android.text.TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            public void onTextChanged(CharSequence s, int start, int before, int count) { codeCheckedOk = false; }
-            public void afterTextChanged(android.text.Editable s) {}
-        });
+        deviceView.addTextChangedListener(this);
         root.addView(deviceView);
 
         addButton(root, "نسخ device_id_stable", this::copyDeviceId);
@@ -152,11 +161,7 @@ public class ProbeView extends LinearLayout {
         addLabel(root, "كود الاشتراك");
         codeInput = addInput(root, "XR-...", InputType.TYPE_CLASS_TEXT);
         codeInput.setTextDirection(View.TEXT_DIRECTION_LTR);
-        codeInput.addTextChangedListener(new android.text.TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            public void onTextChanged(CharSequence s, int start, int before, int count) { codeCheckedOk = false; }
-            public void afterTextChanged(android.text.Editable s) {}
-        });
+        codeInput.addTextChangedListener(this);
 
         addLabel(root, "عنوان اللوحة");
         urlInput = addInput(root, DEFAULT_URL, InputType.TYPE_TEXT_VARIATION_URI);
