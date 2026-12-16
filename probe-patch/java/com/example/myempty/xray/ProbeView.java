@@ -149,6 +149,8 @@ public class ProbeView extends LinearLayout {
         addButton(root, "إرسال تفعيل حقيقي — scheme 2", () -> runCheck("activate-s2"));
         addButton(root, "تفعيل بهوية APK الأصلية — scheme 1", () -> runCheck("activate-orig-s1"));
         addButton(root, "تفعيل بهوية APK الأصلية — scheme 2", () -> runCheck("activate-orig-s2"));
+        addButton(root, "فحص الكود فقط — آمن (لا يستهلك)", () -> runCheck("check-orig-s2"));
+        addButton(root, "فحص الكود فقط — scheme 1", () -> runCheck("check-orig-s1"));
         addButton(root, "إرسال عبر دالة التطبيق نفسها (الأدق)", () -> runCheck("app"));
         addButton(root, "نسخ آخر رد", this::copyOutput);
 
@@ -241,17 +243,19 @@ public class ProbeView extends LinearLayout {
         if ("activate-s2".equals(mode)) return "تفعيل حقيقي — scheme 2";
         if ("activate-orig-s1".equals(mode)) return "تفعيل بهوية APK الأصلية — scheme 1";
         if ("activate-orig-s2".equals(mode)) return "تفعيل بهوية APK الأصلية — scheme 2";
+        if ("check-orig-s1".equals(mode)) return "فحص الكود بهوية أصلية — scheme 1";
+        if ("check-orig-s2".equals(mode)) return "فحص الكود بهوية أصلية — scheme 2";
         if ("check-s1".equals(mode)) return "فحص — scheme 1";
         if ("app".equals(mode)) return "تفعيل عبر دالة التطبيق نفسها";
         return "فحص — scheme 2";
     }
 
     private String doCheck(String mode, String code, String device, String url) {
-        if ("app".equals(mode)) return appActivate(code);
+        if ("app".equals(mode)) return appCall(code, "activate");
         try {
             boolean activate = mode.startsWith("activate");
             boolean noSign = "no".equals(mode) || "activate-no".equals(mode);
-            boolean originalIdentity = mode.startsWith("activate-orig");
+            boolean originalIdentity = mode.startsWith("activate-orig") || mode.startsWith("check-orig");
             int scheme = mode.endsWith("-s1") ? 1 : 2;
             if (!mode.endsWith("-s1") && !mode.endsWith("-s2")) {
                 scheme = getContext().getSharedPreferences("xray_local", 0)
@@ -358,7 +362,7 @@ public class ProbeView extends LinearLayout {
         }
     }
 
-    private String appActivate(String code) {
+    private String appCall(String code, String action) {
         try {
             Class<?> z2 = Class.forName("a.z2");
             java.lang.reflect.Field lastBody = z2.getDeclaredField("lastBody");
@@ -369,10 +373,10 @@ public class ProbeView extends LinearLayout {
             asw.invoke(null, getContext(), code);
 
             Method aqv = z2.getMethod("aqv", Context.class, String.class, boolean.class, JSONObject.class);
-            Object result = aqv.invoke(null, getContext(), "activate", false, null);
+            Object result = aqv.invoke(null, getContext(), action, false, null);
             String raw = (String) lastBody.get(null);
             if (raw == null || raw.isEmpty()) raw = "<لا يوجد رد خام>";
-            return "HTTP: عبر aqv\nالرد الخام:\n" + raw + "\nالنتيجة: " + result;
+            return "HTTP: عبر aqv (" + action + ")\nالرد الخام:\n" + raw + "\nالنتيجة: " + result;
         } catch (Throwable t) {
             Throwable cause = t;
             if (t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null) {
@@ -386,7 +390,7 @@ public class ProbeView extends LinearLayout {
                 raw = (String) lastBody.get(null);
             } catch (Throwable ignored) {
             }
-            return "فشل عبر aqv: " + cause.getClass().getSimpleName() + ": " + cause.getMessage()
+            return "فشل عبر aqv (" + action + "): " + cause.getClass().getSimpleName() + ": " + cause.getMessage()
                     + "\nالرد الخام:\n" + (raw == null || raw.isEmpty() ? "<لا يوجد رد خام>" : raw);
         }
     }
