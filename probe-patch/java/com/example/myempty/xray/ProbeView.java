@@ -980,10 +980,13 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                 long serverUsed = after.getLong("usage_used_bytes", -1L);
                 long serverSynced = after.getLong("usage_synced_at", 0L);
                 float percent = after.getFloat("usage_percent", 0.0f);
+                long sentRaw = after.getLong("last_usage_raw", -1L);
                 StringBuilder out = new StringBuilder();
                 out.append("=== نتيجة حفظ العداد ===\n");
                 out.append("القيمة المطلوبة: ").append(gbText(usedBytes)).append(" GB (")
                         .append(usedBytes).append(" bytes)\n");
+                out.append("القيمة المرسلة فعلاً: ").append(sentRaw).append(" bytes (")
+                        .append(sentRaw >= 0 ? gbText(sentRaw) : "?").append(" GB)\n");
                 out.append("قيمة اللوحة quota_bytes: ").append(serverQuota).append("\n");
                 out.append("قيمة اللوحة used_bytes: ").append(serverUsed).append("\n");
                 out.append("قيمة اللوحة usage_percent: ").append(String.format(Locale.US, "%.2f", percent)).append("\n");

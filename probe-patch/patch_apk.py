@@ -33,8 +33,8 @@ def patch_manifest():
 def patch_version():
     p = WORK / "apktool.yml"
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"versionCode:\s*\d+", "versionCode: 92", s, count=1)
-    s = re.sub(r"versionName:\s*\S+", "versionName: 9.2-mazaj", s, count=1)
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 93", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 9.3-mazaj", s, count=1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -312,6 +312,26 @@ def patch_usage_override():
         "    :cond_override"
     )
     body = body[:pos] + override + body[pos:]
+
+    sent_log = (
+        '\n\n    const-string v9, "xray_local"\n\n'
+        '    const/4 v10, 0x0\n\n'
+        '    invoke-virtual {p0, v9, v10}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;\n\n'
+        '    move-result-object v9\n\n'
+        '    invoke-interface {v9}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;\n\n'
+        '    move-result-object v9\n\n'
+        '    const-string v10, "last_usage_raw"\n\n'
+        '    invoke-interface {v9, v10, v1, v2}, Landroid/content/SharedPreferences$Editor;->putLong(Ljava/lang/String;J)Landroid/content/SharedPreferences$Editor;\n\n'
+        '    move-result-object v9\n\n'
+        '    invoke-interface {v9}, Landroid/content/SharedPreferences$Editor;->apply()V'
+    )
+    # Insert right after the override block, before the original .line 14.
+    marker = "    :cond_override"
+    marker_pos = body.find(marker)
+    if marker_pos < 0:
+        raise SystemExit("override marker not found")
+    marker_pos += len(marker)
+    body = body[:marker_pos] + sent_log + body[marker_pos:]
 
     raw = 'const-string v4, "usage_raw"'
     raw_pos = body.find(raw)
