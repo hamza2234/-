@@ -90,7 +90,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         } catch (Throwable t) {
             setOrientation(VERTICAL);
             setPadding(dp(18), dp(18), dp(18), dp(28));
-            setBackgroundColor(Color.rgb(5, 12, 24));
+            setBackgroundColor(Color.rgb(32, 8, 20));
             TextView error = new TextView(getContext());
             error.setText("خطأ في واجهة الاختبار:\n" + android.util.Log.getStackTraceString(t));
             error.setTextSize(12);
@@ -104,7 +104,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     private void initUnsafe() {
         setOrientation(VERTICAL);
         setPadding(dp(18), dp(18), dp(18), dp(28));
-        setBackgroundColor(Color.rgb(5, 12, 24));
+        setBackgroundColor(Color.rgb(32, 8, 20));
 
         androidId = Settings.Secure.getString(getContext().getContentResolver(), Settings.Secure.ANDROID_ID);
         if (androidId == null) androidId = "";
@@ -129,13 +129,13 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         title.setText("اختبار اللوحة");
         title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(Color.rgb(241, 247, 255));
+        title.setTextColor(Color.rgb(255, 240, 246));
         root.addView(title);
 
         TextView sub = new TextView(getContext());
         sub.setText("يعرض رد اللوحة الخام كما هو. انسخه وأرسله.");
         sub.setTextSize(13);
-        sub.setTextColor(Color.rgb(143, 163, 192));
+        sub.setTextColor(Color.rgb(216, 167, 189));
         sub.setPadding(0, dp(4), 0, dp(12));
         root.addView(sub);
 
@@ -143,22 +143,22 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         info.setText("Android ID:\n" + androidId + "\n\n" +
                 "device_id_stable (" + deviceSource + "):\n" + deviceId);
         info.setTextSize(13);
-        info.setTextColor(Color.rgb(220, 230, 245));
+        info.setTextColor(Color.rgb(248, 220, 232));
         info.setTextIsSelectable(true);
         info.setTextDirection(View.TEXT_DIRECTION_LTR);
         info.setPadding(dp(12), dp(12), dp(12), dp(12));
-        info.setBackgroundColor(Color.rgb(12, 24, 42));
+        info.setBackgroundColor(Color.rgb(52, 16, 34));
         root.addView(info);
 
         addLabel(root, "device_id المستخدم في الطلب (يمكن تعديله)");
         deviceView = new EditText(getContext());
         deviceView.setText(deviceId);
         deviceView.setTextSize(13);
-        deviceView.setTextColor(Color.rgb(52, 211, 153));
+        deviceView.setTextColor(Color.rgb(251, 113, 133));
         deviceView.setInputType(InputType.TYPE_CLASS_TEXT);
         deviceView.setTextDirection(View.TEXT_DIRECTION_LTR);
         deviceView.setPadding(dp(12), dp(10), dp(12), dp(10));
-        deviceView.setBackgroundColor(Color.rgb(12, 24, 42));
+        deviceView.setBackgroundColor(Color.rgb(52, 16, 34));
         deviceView.addTextChangedListener(this);
         root.addView(deviceView);
 
@@ -176,7 +176,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         TextView warn = new TextView(getContext());
         warn.setText("الفحص اليدوي يرسل action=check، واللوحة غالباً ترفضه قبل التفعيل. التفعيل الحقيقي يحتاج تأكيداً وقد يربط الكود بالجهاز.");
         warn.setTextSize(12);
-        warn.setTextColor(Color.rgb(251, 191, 36));
+        warn.setTextColor(Color.rgb(255, 200, 120));
         warn.setPadding(0, dp(10), 0, dp(4));
         root.addView(warn);
 
@@ -199,17 +199,17 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         configTitle.setText("التكوين");
         configTitle.setTextSize(16);
         configTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        configTitle.setTextColor(Color.rgb(241, 247, 255));
+        configTitle.setTextColor(Color.rgb(255, 240, 246));
         configTitle.setPadding(0, dp(18), 0, dp(6));
         root.addView(configTitle);
 
         configView = new TextView(getContext());
         configView.setTextSize(12);
-        configView.setTextColor(Color.rgb(220, 230, 245));
+        configView.setTextColor(Color.rgb(248, 220, 232));
         configView.setTextIsSelectable(true);
         configView.setTypeface(Typeface.MONOSPACE);
         configView.setPadding(dp(12), dp(12), dp(12), dp(12));
-        configView.setBackgroundColor(Color.rgb(12, 24, 42));
+        configView.setBackgroundColor(Color.rgb(52, 16, 34));
         configView.setText("اضغط «عرض التكوين» لعرض رابط السيرفر المختار.\n");
         root.addView(configView);
 
@@ -226,17 +226,17 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         resultTitle.setText("النتائج");
         resultTitle.setTextSize(16);
         resultTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        resultTitle.setTextColor(Color.rgb(241, 247, 255));
+        resultTitle.setTextColor(Color.rgb(255, 240, 246));
         resultTitle.setPadding(0, dp(18), 0, dp(6));
         root.addView(resultTitle);
 
         outputView = new TextView(getContext());
         outputView.setTextSize(12);
-        outputView.setTextColor(Color.rgb(220, 230, 245));
+        outputView.setTextColor(Color.rgb(248, 220, 232));
         outputView.setTextIsSelectable(true);
         outputView.setTypeface(Typeface.MONOSPACE);
         outputView.setPadding(dp(12), dp(12), dp(12), dp(12));
-        outputView.setBackgroundColor(Color.rgb(12, 24, 42));
+        outputView.setBackgroundColor(Color.rgb(52, 16, 34));
         outputView.setText("لم يتم إرسال أي طلب بعد.\n");
         root.addView(outputView);
 
@@ -246,7 +246,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         TextView label = new TextView(getContext());
         label.setText(text);
         label.setTextSize(13);
-        label.setTextColor(Color.rgb(143, 163, 192));
+        label.setTextColor(Color.rgb(216, 167, 189));
         label.setPadding(0, dp(12), 0, dp(4));
         root.addView(label);
     }
@@ -255,12 +255,12 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         EditText input = new EditText(getContext());
         input.setHint(hint);
         input.setTextSize(13);
-        input.setTextColor(Color.rgb(241, 247, 255));
-        input.setHintTextColor(Color.rgb(107, 126, 156));
+        input.setTextColor(Color.rgb(255, 240, 246));
+        input.setHintTextColor(Color.rgb(176, 122, 146));
         input.setInputType(inputType);
         input.setSingleLine(true);
         input.setPadding(dp(10), dp(8), dp(10), dp(8));
-        input.setBackgroundColor(Color.rgb(12, 24, 42));
+        input.setBackgroundColor(Color.rgb(52, 16, 34));
         root.addView(input);
         return input;
     }
@@ -270,8 +270,9 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         button.setText(text);
         button.setAllCaps(false);
         button.setTextSize(14);
-        button.setTextColor(Color.rgb(4, 35, 31));
-        button.setBackgroundColor(Color.rgb(52, 211, 153));
+        boolean xrayJson = text.contains("Xray JSON");
+        button.setTextColor(xrayJson ? Color.rgb(52, 211, 153) : Color.rgb(190, 190, 190));
+        button.setBackgroundColor(xrayJson ? Color.rgb(18, 48, 38) : Color.rgb(52, 52, 52));
         button.setOnClickListener(v -> action.run());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,

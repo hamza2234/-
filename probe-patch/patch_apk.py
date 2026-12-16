@@ -14,7 +14,9 @@ ROOT = Path(__file__).resolve().parent
 def patch_manifest():
     p = WORK / "AndroidManifest.xml"
     s = p.read_text(encoding="utf-8")
+    s = s.replace('android:label="مفتاح"', 'android:label="مزاج"')
     if "ProbeActivity" in s:
+        p.write_text(s, encoding="utf-8")
         return
     activity = (
         '\n        <activity\n'
@@ -28,21 +30,145 @@ def patch_manifest():
     p.write_text(s, encoding="utf-8")
 
 
+def patch_version():
+    p = WORK / "apktool.yml"
+    s = p.read_text(encoding="utf-8")
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 86", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 8.6-mazaj", s, count=1)
+    p.write_text(s, encoding="utf-8")
+
+
 def patch_layout():
     p = WORK / "res" / "layout" / "activity_main.xml"
     s = p.read_text(encoding="utf-8")
     s = s.replace('android:text="تفعيل الاشتراك"', 'android:text="فعل اضغط هنا"')
     s = s.replace('android:text="تفعيل الكود"', 'android:text="فعل اضغط هنا"')
+    s = s.replace('android:text="مفتاح"', 'android:text="مزاج"')
+    s = s.replace('android:text="🔑"', 'android:text="✨"')
+    s = s.replace('android:text="MIFTAH PRIVATE VPN"', 'android:text="MAZAJ PRIVATE VPN"')
+    s = s.replace('android:text="MIFTAH v2.2"', 'android:text="MAZAJ v3.5"')
+    for old, new in (
+        ("#fff1f7ff", "#fffff0f6"),
+        ("#ff8fa3c0", "#ffd8a7bd"),
+        ("#ff34d399", "#fffb7185"),
+        ("#ff6b7e9c", "#ffb07a92"),
+        ("#ffb8c7e6", "#ffe7c6d4"),
+        ("#ff5a6b87", "#ff9a637a"),
+        ("#ff9fb0cf", "#ffd8a7bd"),
+        ("#ff1c2e48", "#ff6b2a4a"),
+        ("#ff04231f", "#ff3a0a1e"),
+        ("#ffe6fff9", "#ffffe4ec"),
+    ):
+        s = s.replace(old, new)
     if "com.example.myempty.xray.ProbeView" in s:
         p.write_text(s, encoding="utf-8")
         return
-    marker = '<TextView android:textSize="11.0sp" android:textColor="#ff5a6b87" android:gravity="center" android:id="@id/buildTag"'
+    marker = '<TextView android:textSize="11.0sp" android:textColor="#ff9a637a" android:gravity="center" android:id="@id/buildTag"'
     probe = '        <com.example.myempty.xray.ProbeView android:layout_width="fill_parent" android:layout_height="wrap_content" />\n'
     if marker not in s:
         raise SystemExit("buildTag marker not found")
     s = s.replace(marker, probe + marker, 1)
-    s = s.replace('android:text="تفعيل الاشتراك"', 'android:text="فعل اضغط هنا"')
-    s = s.replace('android:text="تفعيل الكود"', 'android:text="فعل اضغط هنا"')
+    p.write_text(s, encoding="utf-8")
+
+
+def patch_theme():
+    drawables = {
+        "xray_bg.xml": '''<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:startColor="#ff2a0a1a" android:centerColor="#ff1a0612" android:endColor="#ff3a1026" android:angle="270.0" />
+</shape>
+''',
+        "xray_card.xml": '''<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:startColor="#ff3a142a" android:endColor="#ff2a0f1f" android:angle="315.0" />
+    <corners android:radius="26.0dip" />
+    <stroke android:width="1.0dip" android:color="#ff6b2a4a" />
+</shape>
+''',
+        "xray_pill.xml": '''<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#ff3a1428" />
+    <corners android:radius="40.0dip" />
+    <stroke android:width="1.0dip" android:color="#ff7a2e52" />
+</shape>
+''',
+        "xray_button.xml": '''<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape>
+            <gradient android:startColor="#fff472b6" android:endColor="#ffe11d48" android:angle="0.0" />
+            <corners android:radius="18.0dip" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient android:startColor="#fffb7185" android:endColor="#ffe11d48" android:angle="0.0" />
+            <corners android:radius="18.0dip" />
+        </shape>
+    </item>
+</selector>
+''',
+        "xray_secondary_button.xml": '''<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape>
+            <solid android:color="#ff4a1a32" />
+            <corners android:radius="16.0dip" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="#ff3a1428" />
+            <stroke android:width="1.0dip" android:color="#ff7a2e52" />
+            <corners android:radius="16.0dip" />
+        </shape>
+    </item>
+</selector>
+''',
+        "xray_input.xml": '''<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#ff2a0f1f" />
+    <corners android:radius="18.0dip" />
+    <stroke android:width="1.0dip" android:color="#ff6b2a4a" />
+</shape>
+''',
+        "xray_connect_button.xml": '''<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="oval">
+            <gradient android:startColor="#ffffc2d1" android:endColor="#fffb7185" android:angle="135.0" android:centerColor="#ffff8fb1" />
+            <stroke android:width="3.0dip" android:color="#ffffd1dc" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="oval">
+            <gradient android:startColor="#fffb7185" android:endColor="#ffe11d48" android:angle="135.0" android:centerColor="#fff472b6" />
+            <stroke android:width="2.0dip" android:color="#ffffc2d1" />
+        </shape>
+    </item>
+</selector>
+''',
+        "xray_logo_circle.xml": '''<?xml version="1.0" encoding="utf-8"?>
+<shape android:shape="oval" xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:startColor="#ff3a1428" android:endColor="#ff2a0f1f" android:angle="135.0" />
+    <stroke android:width="1.0dip" android:color="#ff7a2e52" />
+</shape>
+''',
+    }
+    for name, body in drawables.items():
+        (WORK / "res" / "drawable" / name).write_text(body, encoding="utf-8")
+
+    p = WORK / "res" / "values" / "colors.xml"
+    s = p.read_text(encoding="utf-8")
+    s = s.replace('<color name="accent_cyan">#ff38bdf8</color>', '<color name="accent_cyan">#fffb7185</color>')
+    s = s.replace('<color name="accent_violet">#ff2dd4bf</color>', '<color name="accent_violet">#ffe11d48</color>')
+    s = s.replace('<color name="card_start">#ff0e1a2b</color>', '<color name="card_start">#ff3a142a</color>')
+    p.write_text(s, encoding="utf-8")
+
+    p = WORK / "res" / "values" / "styles.xml"
+    s = p.read_text(encoding="utf-8")
+    s = s.replace('<item name="android:statusBarColor">#ff04070d</item>', '<item name="android:statusBarColor">#ff2a0a1a</item>')
+    s = s.replace('<item name="android:navigationBarColor">#ff04070d</item>', '<item name="android:navigationBarColor">#ff2a0a1a</item>')
     p.write_text(s, encoding="utf-8")
 
 
@@ -159,6 +285,28 @@ def patch_login_screen():
         'const-string v6, "\\u062a\\u0641\\u0639\\u064a\\u0644 \\u0627\\u0644\\u0627\\u0634\\u062a\\u0631\\u0627\\u0643"',
         'const-string v6, "\\u0641\\u0639\\u0644 \\u0627\\u0636\\u063a\\u0637 \\u0647\\u0646\\u0627"',
     )
+    s = s.replace('"MIFTAH PRIVATE VPN"', '"MAZAJ PRIVATE VPN"')
+    s = s.replace(
+        "const/4 v3, 0x4\n    const/4 v4, 0x7\n    const/16 v5, 0xd",
+        "const/16 v3, 0x2a\n    const/16 v4, 0x0a\n    const/16 v5, 0x1a",
+    )
+    s = s.replace(
+        "const/16 v4, 0x8\n    const/16 v5, 0x11\n    const/16 v6, 0x20",
+        "const/16 v4, 0x3a\n    const/16 v5, 0x10\n    const/16 v6, 0x26",
+    )
+    hide_anchor = (
+        "    invoke-virtual {v1, v2, v7}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V\n\n"
+        "    .line 1198"
+    )
+    hide_code = (
+        "    invoke-virtual {v1, v2, v7}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V\n\n"
+        "    const/16 v7, 0x8\n\n"
+        "    invoke-virtual {v2, v7}, Landroid/view/View;->setVisibility(I)V\n\n"
+        "    .line 1198"
+    )
+    if hide_anchor not in s:
+        raise SystemExit("contact button anchor not found")
+    s = s.replace(hide_anchor, hide_code, 1)
     anchor = "invoke-virtual {v0, p0}, Landroid/app/Activity;->setContentView(Landroid/view/View;)V"
     if anchor not in s:
         raise SystemExit("n5 setContentView anchor not found")
@@ -173,6 +321,15 @@ def patch_login_screen():
         "    "
     )
     s = s.replace(anchor, injection + anchor, 1)
+    p.write_text(s, encoding="utf-8")
+
+    p = WORK / "smali" / "a" / "j5.smali"
+    s = p.read_text(encoding="utf-8")
+    s = s.replace("\\u0645\\u0641\\u062a\\u0627\\u062d VPN", "\\u0645\\u0632\\u0627\\u062c VPN")
+    s = s.replace(
+        "    :cond_7\n    :goto_0\n    move v9, v12",
+        "    :cond_7\n    :goto_0\n    const/16 v9, 0x8",
+    )
     p.write_text(s, encoding="utf-8")
 
 
@@ -384,10 +541,16 @@ def copy_assets():
     dst.mkdir(exist_ok=True)
     for name in ("probe_original_cert.der", "probe_new_cert.der"):
         shutil.copy2(ROOT / "assets" / name, dst / name)
+    drawable = WORK / "res" / "drawable"
+    for name in ("ic_launcher.png", "ic_launcher_round.png"):
+        shutil.copy2(ROOT / "assets" / name, drawable / name)
 
 
 def main():
+    patch_manifest()
+    patch_version()
     patch_layout()
+    patch_theme()
     patch_zycr_alg()
     patch_raw_http_error()
     patch_login_screen()
