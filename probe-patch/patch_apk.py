@@ -33,8 +33,8 @@ def patch_manifest():
 def patch_version():
     p = WORK / "apktool.yml"
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"versionCode:\s*\d+", "versionCode: 90", s, count=1)
-    s = re.sub(r"versionName:\s*\S+", "versionName: 9.0-mazaj", s, count=1)
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 91", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 9.1-mazaj", s, count=1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -85,17 +85,31 @@ def patch_layout():
             1,
         )
 
+        header = (
+            '<LinearLayout android:gravity="center_vertical" '
+            'android:orientation="horizontal" android:layout_width="fill_parent" '
+            'android:layout_height="wrap_content">'
+        )
+        if header in s:
+            s = s.replace(
+                header,
+                '<LinearLayout android:gravity="center_vertical" '
+                'android:orientation="horizontal" android:paddingEnd="60.0dip" '
+                'android:layout_width="fill_parent" android:layout_height="wrap_content">',
+                1,
+            )
+
         options_button = (
             '\n<Button android:textSize="22.0sp" android:textStyle="bold" '
             'android:textColor="#fff5f5f5" android:gravity="center" '
             'android:id="@+id/optionsButton" android:background="@drawable/xray_pill" '
             'android:layout_width="44.0dip" android:layout_height="44.0dip" '
             'android:layout_gravity="top|end" android:layout_marginTop="20.0dip" '
-            'android:layout_marginEnd="20.0dip" android:padding="0.0dip" '
+            'android:layout_marginEnd="8.0dip" android:padding="0.0dip" '
             'android:minWidth="0.0dip" android:minHeight="0.0dip" '
             'android:textAllCaps="false" android:clickable="true" '
             'android:focusable="true" android:text="⚙" '
-            'android:onClick="showMazajOptions" />\n'
+            'android:onClick="openProbeMenu" />\n'
         )
 
         overlay = (
@@ -451,6 +465,26 @@ def patch_main_smali():
     invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
     const-string v1, "mode"
     const-string v2, "config"
+    invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
+    invoke-virtual {p0, v0}, Lcom/example/myempty/xray/MainActivity;->startActivity(Landroid/content/Intent;)V
+    :try_end_0
+    .catch Landroid/content/ActivityNotFoundException; {:try_start_0 .. :try_end_0} :catch_0
+
+    return-void
+
+    :catch_0
+    return-void
+.end method
+
+.method public openProbeMenu(Landroid/view/View;)V
+    .locals 3
+
+    :try_start_0
+    new-instance v0, Landroid/content/Intent;
+    const-class v1, Lcom/example/myempty/xray/ProbeActivity;
+    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+    const-string v1, "mode"
+    const-string v2, "menu"
     invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
     invoke-virtual {p0, v0}, Lcom/example/myempty/xray/MainActivity;->startActivity(Landroid/content/Intent;)V
     :try_end_0
