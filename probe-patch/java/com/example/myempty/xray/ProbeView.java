@@ -1039,52 +1039,40 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
 
     private void syncUsage(Context ctx, long desired, long priorUsed, long capBytes) throws Exception {
         SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
-        long offset = prefs.getLong("usage_server_offset", -1L);
-        long lastRaw = prefs.getLong("last_usage_raw", -1L);
-
-        if (offset < 0 && lastRaw >= 0 && priorUsed >= lastRaw) {
-            offset = priorUsed - lastRaw;
-            prefs.edit().putLong("usage_server_offset", offset).apply();
-        }
-
-        if (offset < 0) {
-            long probe = priorUsed > 0 ? priorUsed : 1L;
-            sendUsage(ctx, probe);
-            long sent = prefs.getLong("last_usage_raw", probe);
-            long got = prefs.getLong("usage_used_bytes", -1L);
-            if (sent >= 0 && got >= sent) {
-                offset = got - sent;
-                prefs.edit().putLong("usage_server_offset", offset).apply();
-            } else {
-                offset = 0;
-            }
-        }
-
+        long base = priorUsed >= 0 ? priorUsed : prefs.getLong("usage_used_bytes", 0L);
         long panelTarget = capBytes > 0 ? Math.min(desired, capBytes) : desired;
-        long target = Math.max(0L, panelTarget - offset);
+        long delta = Math.max(0L, panelTarget - base);
         if (capBytes > 0) {
-            prefs.edit().putLong("usage_cap_raw_bytes", target).apply();
+            delta = Math.min(delta, Math.max(0L, capBytes - base));
+        }
+        if (capBytes > 0) {
+            prefs.edit().putLong("usage_cap_raw_bytes", 0L).apply();
         } else {
             prefs.edit().remove("usage_cap_raw_bytes").apply();
         }
-        sendUsage(ctx, target);
+        sendUsage(ctx, delta);
     }
 
     private void testCap() {
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
-        long capRaw = prefs.getLong("usage_cap_raw_bytes", -1L);
-        if (capRaw < 0) {
+        long cap = prefs.getLong("usage_cap_bytes", 0L);
+        long base = prefs.getLong("usage_used_bytes", -1L);
+        if (cap <= 0 || base < 0) {
             Toast.makeText(ctx, "احفظ الحد أولاً", Toast.LENGTH_LONG).show();
             return;
         }
-        outputView.setText("=== اختبار تجاوز الحد ===\nالسقف المرسل: " + capRaw + " bytes\nجارٍ إرسال قيمة أعلى...\n");
+        long remaining = Math.max(0L, cap - base);
+        prefs.edit().putLong("usage_cap_raw_bytes", remaining).apply();
+        outputView.setText("=== اختبار تجاوز الحد ===\nالمتبقي حتى السقف: " + remaining + " bytes\nجارٍ إرسال قيمة أعلى...\n");
         new Thread(() -> {
             String error = null;
             try {
-                sendUsage(ctx, capRaw + 1000000000L);
+                sendUsage(ctx, remaining + 1000000000L);
             } catch (Throwable t) {
                 error = t.getClass().getSimpleName() + ": " + t.getMessage();
+            } finally {
+                prefs.edit().putLong("usage_cap_raw_bytes", 0L).apply();
             }
             long sent = prefs.getLong("last_usage_raw", -1L);
             long used = prefs.getLong("usage_used_bytes", -1L);
@@ -1092,13 +1080,13 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
             outputView.post(() -> {
                 StringBuilder out = new StringBuilder();
                 out.append("=== اختبار تجاوز الحد ===\n");
-                out.append("السقف المرسل: ").append(capRaw).append(" bytes\n");
+                out.append("المتبقي حتى السقف: ").append(remaining).append(" bytes\n");
                 out.append("القيمة المرسلة فعلاً: ").append(sent).append(" bytes\n");
                 out.append("قيمة اللوحة used_bytes: ").append(used).append(" bytes\n");
                 if (failure != null) {
                     out.append("النتيجة: فشل — ").append(failure).append("\n");
-                } else if (sent == capRaw) {
-                    out.append("النتيجة: الحد يعمل — تم قص القيمة إلى السقف.\n");
+                } else if (sent == remaining) {
+                    out.append("النتيجة: الحد يعمل — تم قص القيمة إلى المتبقي.\n");
                 } else {
                     out.append("النتيجة: الحد لا يعمل — لم يتم القص.\n");
                 }
@@ -1110,14 +1098,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     private void queryUsage() {
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
-        long lastRaw = prefs.getLong("last_usage_raw", -1L);
-        long used = prefs.getLong("usage_used_bytes", -1L);
-        long offset = prefs.getLong("usage_server_offset", -1L);
-        long queryRaw = lastRaw;
-        if (queryRaw < 0) {
-            queryRaw = used >= 0 && offset >= 0 ? Math.max(0L, used - offset) : 0L;
-        }
-        final long raw = queryRaw;
+        final long raw = 0L;
         outputView.setText("=== استعلام الصرف ===\nجارٍ الاستعلام من السيرفر...\n");
         new Thread(() -> {
             String error = null;
