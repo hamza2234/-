@@ -34,6 +34,9 @@ import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.security.Signature;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 import java.util.Locale;
 import java.util.TimeZone;
 
@@ -44,6 +47,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     private EditText urlInput;
     private EditText deviceView;
     private TextView outputView;
+    private TextView configView;
 
     private String androidId;
     private String deviceId;
@@ -189,6 +193,29 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         addButton(root, "تفعيل عبر دالة التطبيق نفسها (يحتاج تأكيد)", () -> runCheck("app"));
         addButton(root, "نسخ آخر رد", this::copyOutput);
 
+        TextView configTitle = new TextView(getContext());
+        configTitle.setText("التكوين");
+        configTitle.setTextSize(16);
+        configTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        configTitle.setTextColor(Color.rgb(241, 247, 255));
+        configTitle.setPadding(0, dp(18), 0, dp(6));
+        root.addView(configTitle);
+
+        configView = new TextView(getContext());
+        configView.setTextSize(12);
+        configView.setTextColor(Color.rgb(220, 230, 245));
+        configView.setTextIsSelectable(true);
+        configView.setTypeface(Typeface.MONOSPACE);
+        configView.setPadding(dp(12), dp(12), dp(12), dp(12));
+        configView.setBackgroundColor(Color.rgb(12, 24, 42));
+        configView.setText("اضغط «عرض التكوين» لعرض رابط السيرفر المختار.\n");
+        root.addView(configView);
+
+        addButton(root, "عرض التكوين", this::showConfig);
+        addButton(root, "نسخ رابط التكوين", () -> copyConfig(false));
+        addButton(root, "نسخ Xray JSON", () -> copyConfig(true));
+        addButton(root, "نسخ مشفر (AES-GCM)", this::copyEncryptedConfig);
+
         TextView resultTitle = new TextView(getContext());
         resultTitle.setText("النتائج");
         resultTitle.setTextSize(16);
@@ -291,6 +318,10 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                 outputView.append(result + "\n");
                 outputView.append("----------------------------------------\n");
             });
+            if (("app".equals(finalMode) || "app-resume".equals(finalMode))
+                    && (result.contains("\"ok\":true") || result.contains("\"ok\": true"))) {
+                postDelayed(this::showConfig, 1500);
+            }
         }).start();
     }
 
@@ -602,6 +633,113 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         StringBuilder sb = new StringBuilder(digest.length * 2);
         for (byte b : digest) sb.append(String.format(Locale.ROOT, "%02x", b));
         return sb.toString();
+    }
+
+    private String selectedConfig() {
+        try {
+            Context context = getContext();
+            if ("com.example.myempty.xray.MainActivity".equals(context.getClass().getName())) {
+                java.lang.reflect.Field field = context.getClass().getField("an");
+                Object value = field.get(context);
+                if (value instanceof String && !((String) value).trim().isEmpty()) {
+                    return ((String) value).trim();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        SharedPreferences prefs = getContext().getSharedPreferences("xray_local", Context.MODE_PRIVATE);
+        String link = prefs.getString("last_link", "");
+        if (link == null) link = "";
+        return link.trim();
+    }
+
+    private void showConfig() {
+        String link = selectedConfig();
+        if (link.isEmpty()) {
+            configView.setText("لا يوجد تكوين محدد. اختر سيرفراً أولاً أو أعد استئناف الترخيص.\n");
+            return;
+        }
+        configView.setText(link);
+    }
+
+    private void copyConfig(boolean json) {
+        String link = selectedConfig();
+        if (link.isEmpty()) {
+            Toast.makeText(getContext(), "لا يوجد تكوين محدد", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String text = json ? toXrayJson(link) : link;
+        configView.setText(text);
+        copyText(text, json ? "Xray JSON" : "VLESS/VMess");
+    }
+
+    private String toXrayJson(String link) {
+        try {
+            JSONObject request = new JSONObject();
+            request.put("apiVersion", 3);
+            request.put("method", "convertShareLinksToXrayJson");
+            JSONObject payload = new JSONObject();
+            payload.put("text", link);
+            request.put("payload", payload);
+            Class<?> libXray = Class.forName("libXray.LibXray");
+            Method invoke = libXray.getMethod("invoke", String.class);
+            Object result = invoke.invoke(null, request.toString());
+            return result == null ? "لا يوجد رد من LibXray" : result.toString();
+        } catch (Throwable t) {
+            return "تعذر تحويل الرابط إلى Xray JSON: " + t.getClass().getSimpleName() + ": " + t.getMessage();
+        }
+    }
+
+    private void copyEncryptedConfig() {
+        String link = selectedConfig();
+        if (link.isEmpty()) {
+            Toast.makeText(getContext(), "لا يوجد تكوين محدد", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        EditText password = new EditText(getContext());
+        password.setHint("كلمة مرور التشفير");
+        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        new android.app.AlertDialog.Builder(getContext())
+                .setTitle("نسخ التكوين مشفراً")
+                .setMessage("أرسل النص المشفر وكلمة المرور بشكل منفصل.")
+                .setView(password)
+                .setPositiveButton("نسخ", (dialog, which) -> {
+                    String pass = password.getText().toString();
+                    if (pass.length() < 4) {
+                        Toast.makeText(getContext(), "كلمة المرور قصيرة جداً", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    try {
+                        String encrypted = encryptConfig(link, pass);
+                        configView.setText(encrypted);
+                        copyText(encrypted, "Miftah Config");
+                    } catch (Throwable t) {
+                        Toast.makeText(getContext(), "فشل التشفير: " + t.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    private String encryptConfig(String plain, String password) throws Exception {
+        byte[] key = MessageDigest.getInstance("SHA-256").digest(password.getBytes(StandardCharsets.UTF_8));
+        byte[] iv = new byte[12];
+        new SecureRandom().nextBytes(iv);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, iv));
+        byte[] cipherText = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(iv);
+        out.write(cipherText);
+        return "MFT1:" + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+    }
+
+    private void copyText(String text, String label) {
+        ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText(label, text));
+            Toast.makeText(getContext(), "تم النسخ", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void copyOutput() {
