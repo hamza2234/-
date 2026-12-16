@@ -255,6 +255,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
 
         addButton(root, "حفظ العداد وإرسال القيمة للوحة", this::saveUsage);
         addButton(root, "تثبيت الحد الآن", this::lockUsage);
+        addButton(root, "تثبيت فوق الحالي +1 ميجا", this::lockAboveCurrent);
         addButton(root, "اختبار تجاوز الحد", this::testCap);
         addButton(root, "إيقاف/تشغيل المزامنة التلقائية", this::toggleSync);
         addButton(root, "استعلام عن الصرف من السيرفر", this::queryUsage);
@@ -1066,6 +1067,64 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                 prefs.edit().putLong("usage_cap_raw_bytes", 0L).apply();
             }
         }
+    }
+
+    private void lockAboveCurrent() {
+        Context ctx = getContext();
+        SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
+        outputView.setText("=== تثبيت فوق الحالي +1 ميجا ===\nجارٍ قراءة رصيد السيرفر...\n");
+        new Thread(() -> {
+            long before = -1L;
+            long after = -1L;
+            long cap = -1L;
+            long sent = 1000000L;
+            String error = null;
+            try {
+                sendUsage(ctx, 0L);
+                before = prefs.getLong("usage_used_bytes", -1L);
+                if (before < 0) {
+                    throw new IllegalStateException("تعذر قراءة رصيد السيرفر");
+                }
+                cap = before + 1000000L;
+                prefs.edit()
+                        .putLong("usage_cap_bytes", cap)
+                        .putLong("usage_cap_raw_bytes", sent)
+                        .putBoolean("usage_report_disabled", true)
+                        .apply();
+                sendUsage(ctx, sent);
+                after = prefs.getLong("usage_used_bytes", -1L);
+            } catch (Throwable t) {
+                error = t.getClass().getSimpleName() + ": " + t.getMessage();
+            } finally {
+                prefs.edit().putLong("usage_cap_raw_bytes", 0L).apply();
+            }
+            long finalBefore = before;
+            long finalAfter = after;
+            long finalCap = cap;
+            long finalSent = sent;
+            String failure = error;
+            outputView.post(() -> {
+                if (finalCap > 0) {
+                    capInput.setText(gbText(finalCap));
+                }
+                StringBuilder out = new StringBuilder();
+                out.append("=== تثبيت فوق الحالي +1 ميجا ===\n");
+                out.append("رصيد السيرفر قبل: ").append(finalBefore).append(" bytes\n");
+                out.append("السقف الجديد: ").append(finalCap).append(" bytes (")
+                        .append(gbText(finalCap)).append(" GB)\n");
+                out.append("القيمة المرسلة: ").append(finalSent).append(" bytes\n");
+                out.append("رصيد السيرفر بعد: ").append(finalAfter).append(" bytes\n");
+                if (failure != null) {
+                    out.append("النتيجة: فشل — ").append(failure).append("\n");
+                } else if (finalAfter == finalCap) {
+                    out.append("النتيجة: مثبت. كل مزامنة قادمة ترسل 0.\n");
+                } else {
+                    out.append("النتيجة: غير مطابق؛ راجع القيم.\n");
+                }
+                out.append("المزامنة التلقائية: متوقفة.\n");
+                outputView.setText(out.toString());
+            });
+        }).start();
     }
 
     private void lockUsage() {
