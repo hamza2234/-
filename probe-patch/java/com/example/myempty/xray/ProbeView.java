@@ -256,6 +256,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         addButton(root, "حفظ العداد وإرسال القيمة للوحة", this::saveUsage);
         addButton(root, "تثبيت الحد الآن", this::lockUsage);
         addButton(root, "تثبيت فوق الحالي +1 ميجا", this::lockAboveCurrent);
+        addButton(root, "تثبيت فوق الحالي +10 ميجا", this::lockAboveCurrent10);
         addButton(root, "اختبار تجاوز الحد", this::testCap);
         addButton(root, "إيقاف/تشغيل المزامنة التلقائية", this::toggleSync);
         addButton(root, "استعلام عن الصرف من السيرفر", this::queryUsage);
@@ -1070,14 +1071,22 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     }
 
     private void lockAboveCurrent() {
+        lockAboveCurrent(1000000L);
+    }
+
+    private void lockAboveCurrent10() {
+        lockAboveCurrent(10000000L);
+    }
+
+    private void lockAboveCurrent(long step) {
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
-        outputView.setText("=== تثبيت فوق الحالي +1 ميجا ===\nجارٍ قراءة رصيد السيرفر...\n");
+        outputView.setText("=== تثبيت فوق الحالي +" + (step / 1000000L) + " ميجا ===\nجارٍ قراءة رصيد السيرفر...\n");
         new Thread(() -> {
             long before = -1L;
             long after = -1L;
             long cap = -1L;
-            long sent = 1000000L;
+            long sent = step;
             String error = null;
             try {
                 sendUsage(ctx, 0L);
@@ -1085,7 +1094,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                 if (before < 0) {
                     throw new IllegalStateException("تعذر قراءة رصيد السيرفر");
                 }
-                cap = before + 1000000L;
+                cap = before + step;
                 prefs.edit()
                         .putLong("usage_cap_bytes", cap)
                         .putLong("usage_cap_raw_bytes", sent)
@@ -1108,11 +1117,12 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                     capInput.setText(gbText(finalCap));
                 }
                 StringBuilder out = new StringBuilder();
-                out.append("=== تثبيت فوق الحالي +1 ميجا ===\n");
+                out.append("=== تثبيت فوق الحالي +").append(finalSent / 1000000L).append(" ميجا ===\n");
                 out.append("رصيد السيرفر قبل: ").append(finalBefore).append(" bytes\n");
                 out.append("السقف الجديد: ").append(finalCap).append(" bytes (")
                         .append(gbText(finalCap)).append(" GB)\n");
-                out.append("القيمة المرسلة: ").append(finalSent).append(" bytes\n");
+                out.append("القيمة المطلوبة: ").append(finalSent).append(" bytes\n");
+                out.append("القيمة المرسلة فعلاً: ").append(prefs.getLong("last_usage_raw", -1L)).append(" bytes\n");
                 out.append("رصيد السيرفر بعد: ").append(finalAfter).append(" bytes\n");
                 if (failure != null) {
                     out.append("النتيجة: فشل — ").append(failure).append("\n");
