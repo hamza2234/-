@@ -255,6 +255,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
 
         addButton(root, "حفظ العداد وإرسال القيمة للوحة", this::saveUsage);
         addButton(root, "اختبار تجاوز الحد", this::testCap);
+        addButton(root, "إيقاف/تشغيل المزامنة التلقائية", this::toggleSync);
         addButton(root, "استعلام عن الصرف من السيرفر", this::queryUsage);
         addButton(root, "تصفير الاستهلاك (اختبار)", this::resetUsage);
         addButton(root, "نسخ المخرجات", this::copyOutput);
@@ -1047,9 +1048,15 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
             delta = Math.min(delta, Math.max(0L, capBytes - base));
         }
         if (capBytes > 0) {
-            prefs.edit().putLong("usage_cap_raw_bytes", 0L).apply();
+            prefs.edit()
+                    .putLong("usage_cap_raw_bytes", 0L)
+                    .putBoolean("usage_report_disabled", true)
+                    .apply();
         } else {
-            prefs.edit().remove("usage_cap_raw_bytes").apply();
+            prefs.edit()
+                    .remove("usage_cap_raw_bytes")
+                    .remove("usage_report_disabled")
+                    .apply();
         }
         sendUsage(ctx, delta);
     }
@@ -1094,6 +1101,16 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                 outputView.setText(out.toString());
             });
         }).start();
+    }
+
+    private void toggleSync() {
+        Context ctx = getContext();
+        SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
+        boolean disabled = prefs.getBoolean("usage_report_disabled", false);
+        prefs.edit().putBoolean("usage_report_disabled", !disabled).apply();
+        outputView.setText("=== المزامنة التلقائية ===\n"
+                + "الحالة الآن: " + (!disabled ? "متوقفة" : "تعمل") + "\n"
+                + "الحفظ اليدوي والاستعلام يعملان دائماً.\n");
     }
 
     private void resetUsage() {
