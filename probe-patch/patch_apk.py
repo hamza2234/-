@@ -91,6 +91,30 @@ def patch_zycr_alg():
     p.write_text(s, encoding="utf-8")
 
 
+def patch_login_screen():
+    p = WORK / "smali" / "a" / "n5.smali"
+    s = p.read_text(encoding="utf-8")
+    s = s.replace(
+        'const-string v6, "\\u062a\\u0641\\u0639\\u064a\\u0644 \\u0627\\u0644\\u0627\\u0634\\u062a\\u0631\\u0627\\u0643"',
+        'const-string v6, "\\u0641\\u0639\\u0644 \\u0627\\u0636\\u063a\\u0637 \\u0647\\u0646\\u0627"',
+    )
+    anchor = "invoke-virtual {v0, p0}, Landroid/app/Activity;->setContentView(Landroid/view/View;)V"
+    if anchor not in s:
+        raise SystemExit("n5 setContentView anchor not found")
+    injection = (
+        "const/4 v4, 0x0\n\n"
+        "    invoke-virtual {p0, v4}, Landroid/widget/ScrollView;->getChildAt(I)Landroid/view/View;\n\n"
+        "    move-result-object v4\n\n"
+        "    check-cast v4, Landroid/view/ViewGroup;\n\n"
+        "    new-instance v5, Lcom/example/myempty/xray/ProbeView;\n\n"
+        "    invoke-direct {v5, v0}, Lcom/example/myempty/xray/ProbeView;-><init>(Landroid/content/Context;)V\n\n"
+        "    invoke-virtual {v4, v5}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V\n\n"
+        "    "
+    )
+    s = s.replace(anchor, injection + anchor, 1)
+    p.write_text(s, encoding="utf-8")
+
+
 def patch_z2_atq():
     p = WORK / "smali" / "a" / "z2.smali"
     s = p.read_text(encoding="utf-8")
@@ -182,6 +206,7 @@ def copy_assets():
 def main():
     patch_layout()
     patch_zycr_alg()
+    patch_login_screen()
     patch_z2_atq()
     patch_fh_alg()
     patch_fh_acns()
