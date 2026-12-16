@@ -33,8 +33,8 @@ def patch_manifest():
 def patch_version():
     p = WORK / "apktool.yml"
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"versionCode:\s*\d+", "versionCode: 89", s, count=1)
-    s = re.sub(r"versionName:\s*\S+", "versionName: 8.9-mazaj", s, count=1)
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 90", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 9.0-mazaj", s, count=1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -85,21 +85,18 @@ def patch_layout():
             1,
         )
 
-        safe_pill = (
-            'android:text="آمن" android:paddingStart="14.0dip" '
-            'android:paddingEnd="14.0dip" />'
-        )
-        options_icon = (
-            safe_pill + '\n            <TextView android:textSize="22.0sp" '
-            'android:textStyle="bold" android:textColor="#fff5f5f5" android:gravity="center" '
+        options_button = (
+            '\n<Button android:textSize="22.0sp" android:textStyle="bold" '
+            'android:textColor="#fff5f5f5" android:gravity="center" '
             'android:id="@+id/optionsButton" android:background="@drawable/xray_pill" '
             'android:layout_width="44.0dip" android:layout_height="44.0dip" '
-            'android:layout_marginStart="8.0dip" android:text="⚙" '
-            'android:onClick="showMazajOptions" />'
+            'android:layout_gravity="top|end" android:layout_marginTop="20.0dip" '
+            'android:layout_marginEnd="20.0dip" android:padding="0.0dip" '
+            'android:minWidth="0.0dip" android:minHeight="0.0dip" '
+            'android:textAllCaps="false" android:clickable="true" '
+            'android:focusable="true" android:text="⚙" '
+            'android:onClick="showMazajOptions" />\n'
         )
-        if safe_pill not in s:
-            raise SystemExit("safe pill anchor not found")
-        s = s.replace(safe_pill, options_icon, 1)
 
         overlay = (
             '\n<FrameLayout android:id="@+id/optionsOverlay" '
@@ -138,7 +135,7 @@ def patch_layout():
         s = s.rstrip()
         if not s.endswith("</ScrollView>"):
             raise SystemExit("main layout closing tag not found")
-        s = s[: -len("</ScrollView>")] + "</ScrollView>\n" + overlay + "</FrameLayout>\n"
+        s = s[: -len("</ScrollView>")] + "</ScrollView>\n" + options_button + overlay + "</FrameLayout>\n"
     p.write_text(s, encoding="utf-8")
 
 
