@@ -50,6 +50,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     private EditText deviceView;
     private TextView outputView;
     private TextView configView;
+    private String mode = "all";
 
     private String androidId;
     private String deviceId;
@@ -58,6 +59,12 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
 
     public ProbeView(Context context) {
         super(context);
+        init();
+    }
+
+    public ProbeView(Context context, String mode) {
+        super(context);
+        this.mode = mode == null ? "all" : mode;
         init();
     }
 
@@ -124,21 +131,24 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         }
 
         LinearLayout root = this;
+        boolean showTests = !"config".equals(mode);
+        boolean showConfig = !"test".equals(mode);
 
         TextView title = new TextView(getContext());
-        title.setText("اختبار اللوحة");
+        title.setText("config".equals(mode) ? "خيارات التكوين" : ("test".equals(mode) ? "اختبارات اللوحة" : "اختبار اللوحة"));
         title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(Color.rgb(245, 245, 245));
         root.addView(title);
 
         TextView sub = new TextView(getContext());
-        sub.setText("يعرض رد اللوحة الخام كما هو. انسخه وأرسله.");
+        sub.setText(showConfig ? "كل خيارات التكوين في مكان واحد." : "يعرض رد اللوحة الخام كما هو. انسخه وأرسله.");
         sub.setTextSize(13);
         sub.setTextColor(Color.rgb(161, 161, 170));
         sub.setPadding(0, dp(4), 0, dp(12));
         root.addView(sub);
 
+        if (showTests) {
         TextView info = new TextView(getContext());
         info.setText("Android ID:\n" + androidId + "\n\n" +
                 "device_id_stable (" + deviceSource + "):\n" + deviceId);
@@ -186,7 +196,9 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         addButton(root, "استئناف الترخيص عبر التطبيق (resume)", () -> runCheck("app-resume"));
         addButton(root, "تفعيل عبر دالة التطبيق نفسها (يحتاج تأكيد)", () -> runCheck("app"));
         addButton(root, "نسخ آخر رد", this::copyOutput);
+        }
 
+        if (showConfig) {
         TextView configTitle = new TextView(getContext());
         configTitle.setText("التكوين");
         configTitle.setTextSize(16);
@@ -213,6 +225,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         addButton(root, "نسخ تكوين نظيف (بدون proxyfb فارغ)", this::copyCleanConfig);
         addButton(root, "نسخ تكوين محمول (VLESS مباشر)", this::copyPortableConfig);
         addButton(root, "نسخ مشفر (AES-GCM)", this::copyEncryptedConfig);
+        }
 
         TextView resultTitle = new TextView(getContext());
         resultTitle.setText("النتائج");

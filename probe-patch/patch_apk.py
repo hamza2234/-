@@ -33,8 +33,8 @@ def patch_manifest():
 def patch_version():
     p = WORK / "apktool.yml"
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"versionCode:\s*\d+", "versionCode: 87", s, count=1)
-    s = re.sub(r"versionName:\s*\S+", "versionName: 8.7-mazaj", s, count=1)
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 88", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 8.8-mazaj", s, count=1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -66,14 +66,79 @@ def patch_layout():
         ("#ffffe4ec", "#ffe4e4e7"),
     ):
         s = s.replace(old, new)
-    if "com.example.myempty.xray.ProbeView" in s:
-        p.write_text(s, encoding="utf-8")
-        return
-    marker = '<TextView android:textSize="11.0sp" android:textColor="#ff71717a" android:gravity="center" android:id="@id/buildTag"'
-    probe = '        <com.example.myempty.xray.ProbeView android:layout_width="fill_parent" android:layout_height="wrap_content" />\n'
-    if marker not in s:
-        raise SystemExit("buildTag marker not found")
-    s = s.replace(marker, probe + marker, 1)
+    if "optionsOverlay" not in s:
+        old_open = (
+            '<ScrollView android:background="@drawable/xray_bg" android:scrollbars="none" '
+            'android:clipToPadding="false" android:layout_width="fill_parent" '
+            'android:layout_height="fill_parent" android:fillViewport="true" '
+            'android:fadeScrollbars="false"\n  xmlns:android="http://schemas.android.com/apk/res/android">'
+        )
+        if old_open not in s:
+            raise SystemExit("main layout root not found")
+        scroll_open = old_open.replace(
+            '\n  xmlns:android="http://schemas.android.com/apk/res/android"', ''
+        )
+        s = s.replace(
+            old_open,
+            '<FrameLayout android:layout_width="fill_parent" android:layout_height="fill_parent" '
+            'xmlns:android="http://schemas.android.com/apk/res/android">\n' + scroll_open,
+            1,
+        )
+
+        safe_pill = (
+            'android:text="آمن" android:paddingStart="14.0dip" '
+            'android:paddingEnd="14.0dip" />'
+        )
+        options_icon = (
+            safe_pill + '\n            <TextView android:textSize="22.0sp" '
+            'android:textStyle="bold" android:textColor="#fff5f5f5" android:gravity="center" '
+            'android:id="@+id/optionsButton" android:background="@drawable/xray_pill" '
+            'android:layout_width="44.0dip" android:layout_height="44.0dip" '
+            'android:layout_marginStart="8.0dip" android:text="⚙" '
+            'android:onClick="showMazajOptions" />'
+        )
+        if safe_pill not in s:
+            raise SystemExit("safe pill anchor not found")
+        s = s.replace(safe_pill, options_icon, 1)
+
+        overlay = (
+            '\n<FrameLayout android:id="@+id/optionsOverlay" '
+            'android:layout_width="fill_parent" android:layout_height="fill_parent" '
+            'android:background="#cc000000" android:clickable="true" android:focusable="true" '
+            'android:visibility="gone" android:onClick="hideMazajOptions">\n'
+            '    <LinearLayout android:layout_gravity="end" android:orientation="vertical" '
+            'android:background="@drawable/xray_card" android:padding="18.0dip" '
+            'android:layout_width="280.0dip" android:layout_height="fill_parent" '
+            'android:clickable="true">\n'
+            '        <TextView android:textSize="22.0sp" android:textStyle="bold" '
+            'android:textColor="#fff5f5f5" android:layout_width="fill_parent" '
+            'android:layout_height="wrap_content" android:text="الخيارات" />\n'
+            '        <TextView android:textSize="12.0sp" android:textColor="#ffa1a1aa" '
+            'android:layout_width="fill_parent" android:layout_height="wrap_content" '
+            'android:layout_marginTop="4.0dip" android:layout_marginBottom="14.0dip" '
+            'android:text="اختر القسم المطلوب" />\n'
+            '        <Button android:textColor="#fff5f5f5" android:id="@+id/menuTests" '
+            'android:background="@drawable/xray_secondary_button" '
+            'android:layout_width="fill_parent" android:layout_height="50.0dip" '
+            'android:text="اختبارات" android:textAllCaps="false" '
+            'android:onClick="openProbeTests" />\n'
+            '        <Button android:textColor="#fff5f5f5" android:id="@+id/menuConfig" '
+            'android:background="@drawable/xray_secondary_button" '
+            'android:layout_width="fill_parent" android:layout_height="50.0dip" '
+            'android:layout_marginTop="10.0dip" android:text="خيارات التكوين" '
+            'android:textAllCaps="false" android:onClick="openProbeConfig" />\n'
+            '        <Button android:textColor="#fff5f5f5" android:id="@+id/menuClose" '
+            'android:background="@drawable/xray_secondary_button" '
+            'android:layout_width="fill_parent" android:layout_height="50.0dip" '
+            'android:layout_marginTop="18.0dip" android:text="إغلاق" '
+            'android:textAllCaps="false" android:onClick="hideMazajOptions" />\n'
+            '    </LinearLayout>\n'
+            '</FrameLayout>\n'
+        )
+        s = s.rstrip()
+        if not s.endswith("</ScrollView>"):
+            raise SystemExit("main layout closing tag not found")
+        s = s[: -len("</ScrollView>")] + "</ScrollView>\n" + overlay + "</FrameLayout>\n"
     p.write_text(s, encoding="utf-8")
 
 
@@ -203,6 +268,24 @@ def patch_theme():
     p.write_text(s, encoding="utf-8")
 
 
+def patch_pulse_red():
+    p = WORK / "smali" / "com" / "example" / "myempty" / "xray" / "PulseRingView.smali"
+    s = p.read_text(encoding="utf-8")
+    replacements = (
+        ("const/16 v1, 0xd3", "const/16 v1, 0x44"),
+        ("const/16 v2, 0x99", "const/16 v2, 0x44"),
+        ("const/16 v5, 0x34", "const/16 v5, 0xef"),
+        ("const/16 v1, 0xd4", "const/16 v1, 0x44"),
+        ("const/16 v2, 0xbf", "const/16 v2, 0x44"),
+        ("const/16 v5, 0x2d", "const/16 v5, 0xdc"),
+    )
+    for old, new in replacements:
+        if old not in s:
+            raise SystemExit("pulse color anchor not found: " + old)
+        s = s.replace(old, new, 1)
+    p.write_text(s, encoding="utf-8")
+
+
 def patch_main_buttons():
     p = WORK / "smali" / "a" / "dw.smali"
     s = p.read_text(encoding="utf-8")
@@ -217,7 +300,7 @@ def patch_main_buttons():
 def patch_main_smali():
     p = WORK / "smali" / "com" / "example" / "myempty" / "xray" / "MainActivity.smali"
     s = p.read_text(encoding="utf-8")
-    if "openProbe" in s:
+    if "showMazajOptions" in s:
         return
     method = '''
 .method public openProbe(Landroid/view/View;)V
@@ -234,6 +317,68 @@ def patch_main_smali():
 
     invoke-virtual {p0, v0}, Lcom/example/myempty/xray/MainActivity;->startActivity(Landroid/content/Intent;)V
 
+    return-void
+.end method
+
+.method public showMazajOptions(Landroid/view/View;)V
+    .locals 4
+
+    const-string v1, "optionsOverlay"
+    const-string v2, "id"
+    invoke-virtual {p0}, Lcom/example/myempty/xray/MainActivity;->getPackageName()Ljava/lang/String;
+    move-result-object v3
+    invoke-virtual {p0, v1, v2, v3}, Lcom/example/myempty/xray/MainActivity;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v0
+    invoke-virtual {p0, v0}, Lcom/example/myempty/xray/MainActivity;->findViewById(I)Landroid/view/View;
+    move-result-object v0
+    if-eqz v0, :cond_0
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V
+    :cond_0
+    return-void
+.end method
+
+.method public hideMazajOptions(Landroid/view/View;)V
+    .locals 4
+
+    const-string v1, "optionsOverlay"
+    const-string v2, "id"
+    invoke-virtual {p0}, Lcom/example/myempty/xray/MainActivity;->getPackageName()Ljava/lang/String;
+    move-result-object v3
+    invoke-virtual {p0, v1, v2, v3}, Lcom/example/myempty/xray/MainActivity;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v0
+    invoke-virtual {p0, v0}, Lcom/example/myempty/xray/MainActivity;->findViewById(I)Landroid/view/View;
+    move-result-object v0
+    if-eqz v0, :cond_0
+    const/16 v1, 0x8
+    invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V
+    :cond_0
+    return-void
+.end method
+
+.method public openProbeTests(Landroid/view/View;)V
+    .locals 3
+
+    new-instance v0, Landroid/content/Intent;
+    const-class v1, Lcom/example/myempty/xray/ProbeActivity;
+    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+    const-string v1, "mode"
+    const-string v2, "test"
+    invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
+    invoke-virtual {p0, v0}, Lcom/example/myempty/xray/MainActivity;->startActivity(Landroid/content/Intent;)V
+    return-void
+.end method
+
+.method public openProbeConfig(Landroid/view/View;)V
+    .locals 3
+
+    new-instance v0, Landroid/content/Intent;
+    const-class v1, Lcom/example/myempty/xray/ProbeActivity;
+    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+    const-string v1, "mode"
+    const-string v2, "config"
+    invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
+    invoke-virtual {p0, v0}, Lcom/example/myempty/xray/MainActivity;->startActivity(Landroid/content/Intent;)V
     return-void
 .end method
 '''
@@ -430,20 +575,6 @@ def patch_login_screen():
         raise SystemExit("buy button anchor not found")
     s = s.replace(buy_anchor, buy_code, 1)
 
-    anchor = "invoke-virtual {v0, p0}, Landroid/app/Activity;->setContentView(Landroid/view/View;)V"
-    if anchor not in s:
-        raise SystemExit("n5 setContentView anchor not found")
-    injection = (
-        "const/4 v12, 0x0\n\n"
-        "    invoke-virtual {p0, v12}, Landroid/widget/ScrollView;->getChildAt(I)Landroid/view/View;\n\n"
-        "    move-result-object v12\n\n"
-        "    check-cast v12, Landroid/view/ViewGroup;\n\n"
-        "    new-instance v13, Lcom/example/myempty/xray/ProbeView;\n\n"
-        "    invoke-direct {v13, v0}, Lcom/example/myempty/xray/ProbeView;-><init>(Landroid/content/Context;)V\n\n"
-        "    invoke-virtual {v12, v13}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V\n\n"
-        "    "
-    )
-    s = s.replace(anchor, injection + anchor, 1)
     p.write_text(s, encoding="utf-8")
     recolor_smali(p)
 
@@ -686,7 +817,9 @@ def main():
     patch_login_screen()
     patch_zycr_signer()
     patch_jd0_ao()
+    patch_main_smali()
     patch_main_buttons()
+    patch_pulse_red()
     patch_z2_atq()
     patch_main_last_json()
     patch_service_runtime_config()
