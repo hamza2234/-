@@ -33,8 +33,8 @@ def patch_manifest():
 def patch_version():
     p = WORK / "apktool.yml"
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"versionCode:\s*\d+", "versionCode: 106", s, count=1)
-    s = re.sub(r"versionName:\s*\S+", "versionName: 10.6-mazaj", s, count=1)
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 107", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 10.7-mazaj", s, count=1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -325,6 +325,13 @@ def patch_usage_override():
         '    const-wide/16 v10, -0x1\n\n'
         '    cmp-long v10, v12, v10\n\n'
         '    if-gtz v10, :cond_cap\n\n'
+        '    const-string v10, "usage_auto_freeze"\n\n'
+        '    const/4 v11, 0x1\n\n'
+        '    invoke-interface {v9, v10, v11}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z\n\n'
+        '    move-result v10\n\n'
+        '    if-eqz v10, :cond_auto_off\n\n'
+        '    move-wide v1, v6\n\n'
+        '    :cond_auto_off\n\n'
         '    const-string v10, "usage_cap_raw_bytes"\n\n'
         '    const-wide/16 v11, -0x1\n\n'
         '    invoke-interface {v9, v10, v11, v12}, Landroid/content/SharedPreferences;->getLong(Ljava/lang/String;J)J\n\n'

@@ -230,22 +230,16 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         addButton(root, "نسخ تكوين محمول (VLESS مباشر)", this::copyPortableConfig);
         addButton(root, "نسخ مشفر (AES-GCM)", this::copyEncryptedConfig);
 
-        SharedPreferences usagePrefs = getContext().getSharedPreferences("xray_local", 0);
-        addLabel(root, "الحد الأقصى للعداد (GB، 0 = بدون حد)");
-        TextView usageHint = new TextView(getContext());
-        usageHint.setText("اكتب 2 لتعني 2 GB. عند التثبيت يتوقف العداد عن الزيادة.");
-        usageHint.setTextSize(11);
-        usageHint.setTextColor(Color.rgb(161, 161, 170));
-        root.addView(usageHint);
-        capInput = addInput(root, "مثال: 2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        capInput.setTextDirection(View.TEXT_DIRECTION_LTR);
-        capInput.setSelectAllOnFocus(true);
-        capInput.setText(gbText(usagePrefs.getLong("usage_cap_bytes", 0L)));
+        addLabel(root, "التثبيت التلقائي");
+        TextView autoHint = new TextView(getContext());
+        autoHint.setText("مفعل: التطبيق يرسل 0 في كل مزامنة ويحافظ على الرصيد الحالي. لا يحتاج أي زر.");
+        autoHint.setTextSize(12);
+        autoHint.setTextColor(Color.rgb(52, 211, 153));
+        autoHint.setPadding(0, dp(8), 0, dp(4));
+        root.addView(autoHint);
 
-        addButton(root, "تثبيت الحد الآن", this::lockUsage);
-        addButton(root, "تثبيت فوق الحالي +1 ميجا", this::lockAboveCurrent);
-        addButton(root, "اختبار منع الزيادة (يجب أن يرسل 0)", this::testPeriodicClamp);
         addButton(root, "استعلام عن الرصيد", this::queryUsage);
+        addButton(root, "اختبار منع الزيادة (يجب أن يرسل 0)", this::testPeriodicClamp);
         addButton(root, "نسخ المخرجات", this::copyOutput);
         }
 
@@ -1384,7 +1378,8 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
             SharedPreferences after = ctx.getSharedPreferences("xray_local", 0);
             long quota = after.getLong("usage_quota_bytes", -1L);
             long usedNow = after.getLong("usage_used_bytes", -1L);
-            long cap = after.getLong("usage_cap_bytes", 0L);
+            boolean auto = after.getBoolean("usage_auto_freeze", true);
+            long cap = auto ? usedNow : after.getLong("usage_cap_bytes", 0L);
             String failure = error;
             outputView.post(() -> {
                 StringBuilder out = new StringBuilder();
@@ -1393,20 +1388,25 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                 if (quota > 0) {
                     out.append("إجمالي الباقة: ").append(sizeText(quota)).append("\n");
                 }
-                out.append("السقف المثبت: ").append(cap > 0 ? sizeText(cap) : "بدون سقف").append("\n");
+                out.append("التثبيت التلقائي: ").append(auto ? "مفعل" : "متوقف").append("\n");
+                if (cap > 0) {
+                    out.append("السقف الحالي: ").append(sizeText(cap)).append("\n");
+                }
                 if (failure != null) {
                     out.append("الحالة: فشل — ").append(failure).append("\n");
                     setStatus("فشل الاستعلام — راجع التفاصيل", Color.rgb(248, 113, 113));
+                } else if (auto && usedNow >= 0) {
+                    out.append("الحالة: ناجح — التثبيت التلقائي يمنع زيادة الرصيد.\n");
+                    setStatus("ناجح — التثبيت التلقائي يعمل", Color.rgb(52, 211, 153));
                 } else if (cap <= 0) {
-                    out.append("الحالة: لا يوجد سقف مثبت. العداد قد يزيد.\n");
-                    setStatus("تحذير — لا يوجد سقف مثبت", Color.rgb(251, 191, 36));
+                    out.append("الحالة: لا يوجد سقف. العداد قد يزيد.\n");
+                    setStatus("تحذير — لا يوجد سقف", Color.rgb(251, 191, 36));
                 } else if (usedNow > cap) {
                     long diff = usedNow - cap;
                     out.append("الحالة: تجاوز الحد — الرصيد أكبر من السقف بـ ").append(sizeText(diff)).append(".\n");
-                    out.append("لا يمكن إنقاصه من التطبيق؛ يحتاج تصفيراً من السيرفر.\n");
                     setStatus("تجاوز الحد — الرصيد فوق السقف", Color.rgb(248, 113, 113));
                 } else if (usedNow == cap) {
-                    out.append("الحالة: ناجح — الرصيد ثابت عند السقف ولا يزيد.\n");
+                    out.append("الحالة: ناجح — الرصيد ثابت عند السقف.\n");
                     setStatus("ناجح — الرصيد ثابت عند السقف", Color.rgb(52, 211, 153));
                 } else {
                     out.append("الحالة: تحت السقف — المتبقي ").append(sizeText(cap - usedNow)).append(".\n");
