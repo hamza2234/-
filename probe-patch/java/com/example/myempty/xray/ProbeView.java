@@ -146,6 +146,8 @@ public class ProbeView extends LinearLayout {
         addButton(root, "إرسال تفعيل — بدون توقيع (غالباً مرفوض)", () -> runCheck("activate-no"));
         addButton(root, "إرسال تفعيل حقيقي — scheme 1", () -> runCheck("activate-s1"));
         addButton(root, "إرسال تفعيل حقيقي — scheme 2", () -> runCheck("activate-s2"));
+        addButton(root, "تفعيل بهوية APK الأصلية — scheme 1", () -> runCheck("activate-orig-s1"));
+        addButton(root, "تفعيل بهوية APK الأصلية — scheme 2", () -> runCheck("activate-orig-s2"));
         addButton(root, "إرسال عبر دالة التطبيق نفسها (الأدق)", () -> runCheck("app"));
         addButton(root, "نسخ آخر رد", this::copyOutput);
 
@@ -235,6 +237,8 @@ public class ProbeView extends LinearLayout {
         if ("activate-no".equals(mode)) return "تفعيل حقيقي — بدون توقيع";
         if ("activate-s1".equals(mode)) return "تفعيل حقيقي — scheme 1";
         if ("activate-s2".equals(mode)) return "تفعيل حقيقي — scheme 2";
+        if ("activate-orig-s1".equals(mode)) return "تفعيل بهوية APK الأصلية — scheme 1";
+        if ("activate-orig-s2".equals(mode)) return "تفعيل بهوية APK الأصلية — scheme 2";
         if ("check-s1".equals(mode)) return "فحص — scheme 1";
         if ("app".equals(mode)) return "تفعيل عبر دالة التطبيق نفسها";
         return "فحص — scheme 2";
@@ -245,6 +249,7 @@ public class ProbeView extends LinearLayout {
         try {
             boolean activate = mode.startsWith("activate");
             boolean noSign = "no".equals(mode) || "activate-no".equals(mode);
+            boolean originalIdentity = mode.startsWith("activate-orig");
             int scheme = mode.endsWith("-s1") ? 1 : 2;
             if (!mode.endsWith("-s1") && !mode.endsWith("-s2")) {
                 scheme = getContext().getSharedPreferences("xray_local", 0)
@@ -256,7 +261,9 @@ public class ProbeView extends LinearLayout {
             String signer = appString("atq");
             String fingerprint = appString("ak");
             boolean appFingerprint = fingerprint != null && !fingerprint.isEmpty();
-            if (signer == null || signer.isEmpty()) {
+            if (originalIdentity) {
+                signer = "ca153fbe240b91c6305c0978f4aea196f83c8b14ce78f751207d649ae7c6ba5e";
+            } else if (signer == null || signer.isEmpty()) {
                 String asset = "original".equals(mode)
                         ? "probe_original_cert.der" : "probe_new_cert.der";
                 signer = sha256Hex(readAsset(asset));
@@ -266,7 +273,10 @@ public class ProbeView extends LinearLayout {
             }
             byte[] cert = appCertDer();
             boolean appCert = cert != null && cert.length > 0;
-            if (!appCert) {
+            if (originalIdentity) {
+                cert = readAsset("probe_original_cert.der");
+                appCert = true;
+            } else if (!appCert) {
                 cert = readAsset("probe_new_cert.der");
             }
 
@@ -337,6 +347,7 @@ public class ProbeView extends LinearLayout {
                     "app_fingerprint: " + appFingerprint + "\n" +
                     "app_cert_der: " + appCert + " (" + cert.length + " bytes)\n" +
                     "app_keypair: " + appKey + "\n" +
+                    "identity: " + (originalIdentity ? "original APK" : "patched APK") + "\n" +
                     "signer_sha256: " + signer + "\n" +
                     "fingerprint: " + fingerprint + "\n" +
                     "device_id: " + device;
