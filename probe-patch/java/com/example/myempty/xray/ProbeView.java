@@ -1208,7 +1208,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         new Thread(() -> {
             String error = null;
             try {
-                sendUsage(ctx, remaining + 1000000000L);
+                sendUsage(ctx, remaining);
             } catch (Throwable t) {
                 error = t.getClass().getSimpleName() + ": " + t.getMessage();
             } finally {
