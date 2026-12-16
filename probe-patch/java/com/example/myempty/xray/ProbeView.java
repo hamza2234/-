@@ -168,7 +168,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         urlInput.setTextDirection(View.TEXT_DIRECTION_LTR);
 
         TextView warn = new TextView(getContext());
-        warn.setText("لن يعمل زر التفعيل قبل فحص ناجح. افحص الكود أولاً — الفحص لا يستهلك الكود، والتفعيل قد يربطه بالجهاز.");
+        warn.setText("الفحص اليدوي يرسل action=check، واللوحة غالباً ترفضه قبل التفعيل. التفعيل الحقيقي يحتاج تأكيداً وقد يربط الكود بالجهاز.");
         warn.setTextSize(12);
         warn.setTextColor(Color.rgb(251, 191, 36));
         warn.setPadding(0, dp(10), 0, dp(4));
@@ -182,9 +182,10 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         addButton(root, "إرسال تفعيل حقيقي — scheme 2", () -> runCheck("activate-s2"));
         addButton(root, "تفعيل بهوية APK الأصلية — scheme 1", () -> runCheck("activate-orig-s1"));
         addButton(root, "تفعيل بهوية APK الأصلية — scheme 2", () -> runCheck("activate-orig-s2"));
-        addButton(root, "فحص الكود فقط — آمن (لا يستهلك)", () -> runCheck("check-orig-s2"));
-        addButton(root, "فحص الكود فقط — scheme 1", () -> runCheck("check-orig-s1"));
-        addButton(root, "إرسال عبر دالة التطبيق نفسها (الأدق)", () -> runCheck("app"));
+        addButton(root, "فحص الترخيص المخزن — محلي (لا يستهلك)", () -> runCheck("app-check"));
+        addButton(root, "فحص يدوي بهوية أصلية — scheme 2 (قد يرجع 403)", () -> runCheck("check-orig-s2"));
+        addButton(root, "فحص يدوي بهوية أصلية — scheme 1 (قد يرجع 403)", () -> runCheck("check-orig-s1"));
+        addButton(root, "تفعيل عبر دالة التطبيق نفسها (يحتاج تأكيد)", () -> runCheck("app"));
         addButton(root, "نسخ آخر رد", this::copyOutput);
 
         TextView resultTitle = new TextView(getContext());
@@ -256,11 +257,22 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
 
         boolean isActivation = mode.startsWith("activate") || "app".equals(mode);
         if (isActivation && !codeCheckedOk) {
-            Toast.makeText(getContext(),
-                    "افحص الكود أولاً — الفحص لا يستهلك الكود. لن أفعّل قبل فحص ناجح.",
-                    Toast.LENGTH_LONG).show();
+            new android.app.AlertDialog.Builder(getContext())
+                    .setTitle("تفعيل حقيقي")
+                    .setMessage("الفحص اليدوي لا يؤكد الكود لأن اللوحة ترفض action=check قبل التفعيل. "
+                            + "هل تريد إرسال تفعيل حقيقي؟ قد يربط الكود بهذا الجهاز.")
+                    .setPositiveButton("تفعيل", (d, w) -> send(mode))
+                    .setNegativeButton("إلغاء", null)
+                    .show();
             return;
         }
+        send(mode);
+    }
+
+    private void send(String mode) {
+        String code = codeInput.getText().toString().trim().toUpperCase(Locale.ROOT);
+        String url = urlInput.getText().toString().trim();
+        if (url.isEmpty()) url = DEFAULT_URL;
 
         final String finalUrl = url;
         final String finalCode = code;
@@ -292,11 +304,13 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         if ("check-orig-s2".equals(mode)) return "فحص الكود بهوية أصلية — scheme 2";
         if ("check-s1".equals(mode)) return "فحص — scheme 1";
         if ("app".equals(mode)) return "تفعيل عبر دالة التطبيق نفسها";
+        if ("app-check".equals(mode)) return "فحص الترخيص المخزن — محلي";
         return "فحص — scheme 2";
     }
 
     private String doCheck(String mode, String code, String device, String url) {
         if ("app".equals(mode)) return appCall(code, "activate");
+        if ("app-check".equals(mode)) return appCall(code, "check");
         try {
             boolean activate = mode.startsWith("activate");
             boolean noSign = "no".equals(mode) || "activate-no".equals(mode);
