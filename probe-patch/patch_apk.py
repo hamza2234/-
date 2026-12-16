@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Apply the in-app probe UI to a decoded Miftah APK."""
+import base64
 import os
 import re
 import shutil
@@ -175,6 +176,52 @@ def patch_login_screen():
     p.write_text(s, encoding="utf-8")
 
 
+
+CERT_HASH = "ca153fbe240b91c6305c0978f4aea196f83c8b14ce78f751207d649ae7c6ba5e"
+
+
+def patch_zycr_signer():
+    p = WORK / "smali" / "a" / "zycr.smali"
+    s = p.read_text(encoding="utf-8")
+    start = s.find(":array_0")
+    if start < 0:
+        raise SystemExit("zycr array_0 not found")
+    a = s.find(".array-data 4", start)
+    if a < 0:
+        raise SystemExit("zycr array-data not found")
+    b = s.find(".end array-data", a)
+    if b < 0:
+        raise SystemExit("zycr array end not found")
+    values = "\n".join("        0x%02x" % x for x in bytes.fromhex(CERT_HASH))
+    repl = ".array-data 4\n" + values + "\n    .end array-data"
+    s = s[:a] + repl + s[b + len(".end array-data"):]
+    p.write_text(s, encoding="utf-8")
+
+
+def patch_jd0_ao():
+    p = WORK / "smali" / "a" / "jd0.smali"
+    s = p.read_text(encoding="utf-8")
+    start = s.find(".method public static ao(Ljava/io/File;)[B")
+    if start < 0:
+        raise SystemExit("jd0.ao not found")
+    end = s.find(".end method", start)
+    if end < 0:
+        raise SystemExit("jd0.ao end not found")
+    cert = base64.b64encode((ROOT / "assets" / "probe_original_cert.der").read_bytes()).decode()
+    repl = (
+        ".method public static ao(Ljava/io/File;)[B\n"
+        "    .locals 2\n\n"
+        "    const-string v0, \"%s\"\n\n"
+        "    const/4 v1, 0x2\n\n"
+        "    invoke-static {v0, v1}, Landroid/util/Base64;->decode(Ljava/lang/String;I)[B\n\n"
+        "    move-result-object v0\n\n"
+        "    return-object v0\n"
+        ".end method" % cert
+    )
+    s = s[:start] + repl + s[end + len(".end method"):]
+    p.write_text(s, encoding="utf-8")
+
+
 def patch_z2_atq():
     p = WORK / "smali" / "a" / "z2.smali"
     s = p.read_text(encoding="utf-8")
@@ -268,6 +315,8 @@ def main():
     patch_zycr_alg()
     patch_raw_http_error()
     patch_login_screen()
+    patch_zycr_signer()
+    patch_jd0_ao()
     patch_z2_atq()
     patch_fh_alg()
     patch_fh_acns()

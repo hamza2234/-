@@ -185,6 +185,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         addButton(root, "فحص الترخيص المخزن — محلي (لا يستهلك)", () -> runCheck("app-check"));
         addButton(root, "فحص يدوي بهوية أصلية — scheme 2 (قد يرجع 403)", () -> runCheck("check-orig-s2"));
         addButton(root, "فحص يدوي بهوية أصلية — scheme 1 (قد يرجع 403)", () -> runCheck("check-orig-s1"));
+        addButton(root, "استئناف الترخيص عبر التطبيق (resume)", () -> runCheck("app-resume"));
         addButton(root, "تفعيل عبر دالة التطبيق نفسها (يحتاج تأكيد)", () -> runCheck("app"));
         addButton(root, "نسخ آخر رد", this::copyOutput);
 
@@ -305,12 +306,14 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         if ("check-s1".equals(mode)) return "فحص — scheme 1";
         if ("app".equals(mode)) return "تفعيل عبر دالة التطبيق نفسها";
         if ("app-check".equals(mode)) return "فحص الترخيص المخزن — محلي";
+        if ("app-resume".equals(mode)) return "استئناف الترخيص — resume";
         return "فحص — scheme 2";
     }
 
     private String doCheck(String mode, String code, String device, String url) {
         if ("app".equals(mode)) return appCall(code, "activate");
         if ("app-check".equals(mode)) return appCall(code, "check");
+        if ("app-resume".equals(mode)) return appCall(code, "resume");
         try {
             boolean activate = mode.startsWith("activate");
             boolean noSign = "no".equals(mode) || "activate-no".equals(mode);
