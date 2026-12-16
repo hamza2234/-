@@ -231,7 +231,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         SharedPreferences usagePrefs = getContext().getSharedPreferences("xray_local", 0);
         addLabel(root, "العداد المحلي — الجيجابايت المستهلكة");
         TextView usageHint = new TextView(getContext());
-        usageHint.setText("اكتب 2 لتعني 2 GB. لا تكتب 0.02 إلا إذا أردت 20 ميجابايت.");
+        usageHint.setText("اكتب 1 لتعني 1 GB عشري (1,000,000,000 بايت).");
         usageHint.setTextSize(11);
         usageHint.setTextColor(Color.rgb(161, 161, 170));
         root.addView(usageHint);
@@ -924,7 +924,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     }
 
     private String gbText(long bytes) {
-        return String.format(Locale.US, "%.2f", bytes / 1073741824.0d);
+        return String.format(Locale.US, "%.2f", bytes / 1000000000.0d);
     }
 
     private void saveUsage() {
@@ -944,8 +944,8 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
             return;
         }
 
-        final long usedBytes = Math.round(usedGb * 1073741824.0d);
-        final long quotaBytes = Math.round(quotaGb * 1073741824.0d);
+        final long usedBytes = Math.round(usedGb * 1000000000.0d);
+        final long quotaBytes = Math.round(quotaGb * 1000000000.0d);
         final Context ctx = getContext();
         final SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
         final long beforeSync = prefs.getLong("usage_synced_at", 0L);

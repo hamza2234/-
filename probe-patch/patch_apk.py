@@ -33,8 +33,8 @@ def patch_manifest():
 def patch_version():
     p = WORK / "apktool.yml"
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"versionCode:\s*\d+", "versionCode: 94", s, count=1)
-    s = re.sub(r"versionName:\s*\S+", "versionName: 9.4-mazaj", s, count=1)
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 95", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 9.5-mazaj", s, count=1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -348,6 +348,17 @@ def patch_usage_override():
     ) + body[put_pos:]
 
     s = s[:start] + body + s[end:]
+    p.write_text(s, encoding="utf-8")
+
+
+def patch_main_decimal_gb():
+    p = WORK / "smali" / "com" / "example" / "myempty" / "xray" / "MainActivity.smali"
+    s = p.read_text(encoding="utf-8")
+    old = "const-wide/high16 v9, 0x41d0000000000000L    # 1.073741824E9"
+    new = "const-wide v9, 0x41cdcd6500000000L    # 1.0E9"
+    if old not in s:
+        raise SystemExit("MainActivity GB constant not found")
+    s = s.replace(old, new, 1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -967,6 +978,7 @@ def main():
     patch_zycr_signer()
     patch_jd0_ao()
     patch_main_smali()
+    patch_main_decimal_gb()
     patch_main_resume_usage()
     patch_usage_override()
     patch_main_buttons()
