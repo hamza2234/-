@@ -141,9 +141,11 @@ public class ProbeView extends LinearLayout {
         root.addView(warn);
 
         addButton(root, "فحص الكود — بدون توقيع", () -> runCheck("no"));
-        addButton(root, "فحص الكود — مع توقيع", () -> runCheck("new"));
-        addButton(root, "إرسال تفعيل حقيقي — بدون توقيع", () -> runCheck("activate-no"));
-        addButton(root, "إرسال تفعيل حقيقي — مع توقيع", () -> runCheck("activate"));
+        addButton(root, "فحص — توقيع scheme 1", () -> runCheck("check-s1"));
+        addButton(root, "فحص — توقيع scheme 2", () -> runCheck("check-s2"));
+        addButton(root, "إرسال تفعيل — بدون توقيع (غالباً مرفوض)", () -> runCheck("activate-no"));
+        addButton(root, "إرسال تفعيل حقيقي — scheme 1", () -> runCheck("activate-s1"));
+        addButton(root, "إرسال تفعيل حقيقي — scheme 2", () -> runCheck("activate-s2"));
         addButton(root, "نسخ آخر رد", this::copyOutput);
 
         TextView resultTitle = new TextView(getContext());
@@ -230,28 +232,38 @@ public class ProbeView extends LinearLayout {
     private String labelForMode(String mode) {
         if ("no".equals(mode)) return "فحص الكود — بدون توقيع";
         if ("activate-no".equals(mode)) return "تفعيل حقيقي — بدون توقيع";
-        if ("activate".equals(mode)) return "تفعيل حقيقي — مع توقيع";
-        return "فحص الكود — مع توقيع";
+        if ("activate-s1".equals(mode)) return "تفعيل حقيقي — scheme 1";
+        if ("activate-s2".equals(mode)) return "تفعيل حقيقي — scheme 2";
+        if ("check-s1".equals(mode)) return "فحص — scheme 1";
+        return "فحص — scheme 2";
     }
 
     private String doCheck(String mode, String code, String device, String url) {
         try {
             boolean activate = mode.startsWith("activate");
             boolean noSign = "no".equals(mode) || "activate-no".equals(mode);
+            int scheme = mode.endsWith("-s1") ? 1 : 2;
+            if (!mode.endsWith("-s1") && !mode.endsWith("-s2")) {
+                scheme = getContext().getSharedPreferences("xray_local", 0)
+                        .getInt("panel_sign_scheme", 2);
+            }
             String actualDevice = appString("alg");
-            if (actualDevice != null && !actualDevice.isEmpty()) device = actualDevice;
+            boolean appDevice = actualDevice != null && !actualDevice.isEmpty();
+            if (appDevice) device = actualDevice;
             String signer = appString("atq");
             String fingerprint = appString("ak");
+            boolean appFingerprint = fingerprint != null && !fingerprint.isEmpty();
             if (signer == null || signer.isEmpty()) {
                 String asset = "original".equals(mode)
                         ? "probe_original_cert.der" : "probe_new_cert.der";
                 signer = sha256Hex(readAsset(asset));
             }
-            if (fingerprint == null || fingerprint.isEmpty()) {
+            if (!appFingerprint) {
                 fingerprint = sha256Hex((androidId + "|" + Build.FINGERPRINT).getBytes(StandardCharsets.UTF_8));
             }
             byte[] cert = appCertDer();
-            if (cert == null || cert.length == 0) {
+            boolean appCert = cert != null && cert.length > 0;
+            if (!appCert) {
                 cert = readAsset("probe_new_cert.der");
             }
 
@@ -260,7 +272,9 @@ public class ProbeView extends LinearLayout {
             new SecureRandom().nextBytes(nonceBytes);
             String nonce = Base64.encodeToString(nonceBytes, Base64.NO_WRAP);
 
-            String base = code + "|" + fingerprint + "|" + signer;
+            String base = scheme == 1
+                    ? code + "|" + signer
+                    : code + "|" + fingerprint + "|" + signer;
             String message = "POST\n/api.php\n" + ts + "\n" + nonce + "\n"
                     + sha256Hex(base.getBytes(StandardCharsets.UTF_8));
 
@@ -273,7 +287,8 @@ public class ProbeView extends LinearLayout {
             body.put("cert_der", Base64.encodeToString(cert, Base64.NO_WRAP));
 
             KeyPair kp = appKeyPair();
-            if (kp == null) {
+            boolean appKey = kp != null;
+            if (!appKey) {
                 KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
                 kpg.initialize(2048);
                 kp = kpg.generateKeyPair();
@@ -314,6 +329,11 @@ public class ProbeView extends LinearLayout {
             return "HTTP: " + status + "\n" +
                     "الرد الخام:\n" + response + "\n" +
                     "التفسير: " + interpret(status, response) + "\n" +
+                    "sign_scheme: " + scheme + "\n" +
+                    "app_device: " + appDevice + "\n" +
+                    "app_fingerprint: " + appFingerprint + "\n" +
+                    "app_cert_der: " + appCert + " (" + cert.length + " bytes)\n" +
+                    "app_keypair: " + appKey + "\n" +
                     "signer_sha256: " + signer + "\n" +
                     "fingerprint: " + fingerprint + "\n" +
                     "device_id: " + device;
@@ -420,7 +440,7 @@ public class ProbeView extends LinearLayout {
             return "قبلت اللوحة الطلب.";
         }
         if (status == 403 && lower.contains("unauthorized device")) {
-            return "رفض من طبقة الجهاز/الكود قبل فحص التوقيع.";
+            return "رفض من طبقة مصادقة الطلب/الجهاز. ليس فحص كود. جرّب scheme 1 و scheme 2 بتوقيع الطلب.";
         }
         if (lower.contains("signature") || lower.contains("توقيع")) {
             return "رفض بسبب التوقيع.";
