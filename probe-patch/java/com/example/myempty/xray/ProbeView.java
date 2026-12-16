@@ -42,7 +42,7 @@ public class ProbeView extends LinearLayout {
 
     private EditText codeInput;
     private EditText urlInput;
-    private TextView deviceView;
+    private EditText deviceView;
     private TextView outputView;
 
     private String androidId;
@@ -113,11 +113,12 @@ public class ProbeView extends LinearLayout {
         info.setBackgroundColor(Color.rgb(12, 24, 42));
         root.addView(info);
 
-        deviceView = new TextView(getContext());
+        addLabel(root, "device_id المستخدم في الطلب (يمكن تعديله)");
+        deviceView = new EditText(getContext());
         deviceView.setText(deviceId);
         deviceView.setTextSize(13);
         deviceView.setTextColor(Color.rgb(52, 211, 153));
-        deviceView.setTextIsSelectable(true);
+        deviceView.setInputType(InputType.TYPE_CLASS_TEXT);
         deviceView.setTextDirection(View.TEXT_DIRECTION_LTR);
         deviceView.setPadding(dp(12), dp(10), dp(12), dp(10));
         deviceView.setBackgroundColor(Color.rgb(12, 24, 42));
@@ -221,10 +222,11 @@ public class ProbeView extends LinearLayout {
         final String finalUrl = url;
         final String finalCode = code;
         final String finalMode = mode;
+        final String finalDevice = deviceView.getText().toString().trim();
 
         outputView.setText("=== " + labelForMode(mode) + " ===\nجارٍ الإرسال...\n");
         new Thread(() -> {
-            String result = doCheck(finalMode, finalCode, deviceId, finalUrl);
+            String result = doCheck(finalMode, finalCode, finalDevice, finalUrl);
             post(() -> {
                 outputView.append(result + "\n");
                 outputView.append("----------------------------------------\n");
@@ -257,7 +259,7 @@ public class ProbeView extends LinearLayout {
             }
             String actualDevice = appString("alg");
             boolean appDevice = actualDevice != null && !actualDevice.isEmpty();
-            if (appDevice) device = actualDevice;
+            if ((device == null || device.trim().isEmpty()) && appDevice) device = actualDevice;
             String signer = appString("atq");
             String fingerprint = appString("ak");
             boolean appFingerprint = fingerprint != null && !fingerprint.isEmpty();
