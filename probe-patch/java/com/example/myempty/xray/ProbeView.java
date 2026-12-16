@@ -50,6 +50,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     private EditText deviceView;
     private EditText usageInput;
     private EditText quotaInput;
+    private EditText capInput;
     private TextView outputView;
     private TextView configView;
     private String mode = "all";
@@ -246,7 +247,15 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         quotaInput.setSelectAllOnFocus(true);
         quotaInput.setText(gbText(usagePrefs.getLong("usage_quota_bytes", 0L)));
 
+        addLabel(root, "الحد الأقصى للعداد (GB، 0 = بدون حد)");
+        capInput = addInput(root, "مثال: 2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        capInput.setTextDirection(View.TEXT_DIRECTION_LTR);
+        capInput.setSelectAllOnFocus(true);
+        capInput.setText(gbText(usagePrefs.getLong("usage_cap_bytes", 0L)));
+
         addButton(root, "حفظ العداد وإرسال القيمة للوحة", this::saveUsage);
+        addButton(root, "اختبار تجاوز الحد", this::testCap);
+        addButton(root, "استعلام عن الصرف من السيرفر", this::queryUsage);
         addButton(root, "نسخ المخرجات", this::copyOutput);
         }
 
@@ -930,30 +939,37 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     private void saveUsage() {
         double usedGb;
         double quotaGb;
+        double capGb;
         try {
             usedGb = Double.parseDouble(usageInput.getText().toString().trim().replace(',', '.'));
             String quotaText = quotaInput.getText().toString().trim().replace(',', '.');
             quotaGb = quotaText.isEmpty() ? 0.0d : Double.parseDouble(quotaText);
+            String capText = capInput.getText().toString().trim().replace(',', '.');
+            capGb = capText.isEmpty() ? 0.0d : Double.parseDouble(capText);
         } catch (Throwable t) {
             Toast.makeText(getContext(), "أدخل رقماً صحيحاً بالجيجابايت", Toast.LENGTH_LONG).show();
             return;
         }
         if (Double.isNaN(usedGb) || Double.isInfinite(usedGb) || usedGb < 0
-                || Double.isNaN(quotaGb) || Double.isInfinite(quotaGb) || quotaGb < 0) {
+                || Double.isNaN(quotaGb) || Double.isInfinite(quotaGb) || quotaGb < 0
+                || Double.isNaN(capGb) || Double.isInfinite(capGb) || capGb < 0) {
             Toast.makeText(getContext(), "الرقم غير صالح", Toast.LENGTH_LONG).show();
             return;
         }
 
         final long usedBytes = Math.round(usedGb * 1000000000.0d);
         final long quotaBytes = Math.round(quotaGb * 1000000000.0d);
+        final long capBytes = Math.round(capGb * 1000000000.0d);
+        final long expectedBytes = capBytes > 0 && usedBytes > capBytes ? capBytes : usedBytes;
         final Context ctx = getContext();
         final SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
         final long beforeSync = prefs.getLong("usage_synced_at", 0L);
         final long priorUsed = prefs.getLong("usage_used_bytes", -1L);
         prefs.edit()
-                .putLong("usage_used_bytes", usedBytes)
+                .putLong("usage_used_bytes", expectedBytes)
                 .putLong("usage_quota_bytes", quotaBytes)
-                .putFloat("usage_percent", quotaBytes > 0 ? (float) ((usedBytes * 100.0d) / quotaBytes) : 0.0f)
+                .putLong("usage_cap_bytes", capBytes)
+                .putFloat("usage_percent", quotaBytes > 0 ? (float) ((expectedBytes * 100.0d) / quotaBytes) : 0.0f)
                 .apply();
 
         outputView.setText("=== حفظ العداد ===\n"
@@ -964,7 +980,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         new Thread(() -> {
             String error = null;
             try {
-                syncUsage(ctx, usedBytes, priorUsed);
+                syncUsage(ctx, expectedBytes, priorUsed, capBytes);
             } catch (Throwable t) {
                 error = t.getClass().getSimpleName() + ": " + t.getMessage();
             } finally {
@@ -983,6 +999,9 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                 out.append("=== نتيجة حفظ العداد ===\n");
                 out.append("القيمة المطلوبة: ").append(gbText(usedBytes)).append(" GB (")
                         .append(usedBytes).append(" bytes)\n");
+                out.append("الحد الأقصى: ").append(gbText(capBytes)).append(" GB\n");
+                out.append("القيمة المعتمدة: ").append(gbText(expectedBytes)).append(" GB (")
+                        .append(expectedBytes).append(" bytes)\n");
                 out.append("القيمة المرسلة فعلاً: ").append(sentRaw).append(" bytes (")
                         .append(sentRaw >= 0 ? gbText(sentRaw) : "?").append(" GB)\n");
                 out.append("قيمة اللوحة quota_bytes: ").append(serverQuota).append("\n");
@@ -993,11 +1012,11 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                     out.append("النتيجة: فشل الإرسال — ").append(failure).append("\n");
                 } else if (serverSynced <= beforeSync) {
                     out.append("النتيجة: لم يتغير وقت المزامنة؛ الطلب لم يصل أو الرد فارغ.\n");
-                } else if (serverUsed == usedBytes) {
-                    out.append("النتيجة: مطابق — السيرفر أعاد نفس القيمة المطلوبة.\n");
+                } else if (serverUsed == expectedBytes) {
+                    out.append("النتيجة: مطابق — السيرفر أعاد القيمة المعتمدة.\n");
                 } else {
-                    out.append("النتيجة: غير مطابق — السيرفر لم يطبق القيمة المطلوبة.\n");
-                    long diff = serverUsed - usedBytes;
+                    out.append("النتيجة: غير مطابق — السيرفر لم يطبق القيمة المعتمدة.\n");
+                    long diff = serverUsed - expectedBytes;
                     out.append("الفرق: ").append(diff).append(" bytes (")
                             .append(gbText(Math.abs(diff))).append(" GB)\n");
                 }
@@ -1018,7 +1037,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         }
     }
 
-    private void syncUsage(Context ctx, long desired, long priorUsed) throws Exception {
+    private void syncUsage(Context ctx, long desired, long priorUsed, long capBytes) throws Exception {
         SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
         long offset = prefs.getLong("usage_server_offset", -1L);
         long lastRaw = prefs.getLong("last_usage_raw", -1L);
@@ -1041,7 +1060,95 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
             }
         }
 
-        sendUsage(ctx, Math.max(0L, desired - offset));
+        long panelTarget = capBytes > 0 ? Math.min(desired, capBytes) : desired;
+        long target = Math.max(0L, panelTarget - offset);
+        if (capBytes > 0) {
+            prefs.edit().putLong("usage_cap_raw_bytes", target).apply();
+        } else {
+            prefs.edit().remove("usage_cap_raw_bytes").apply();
+        }
+        sendUsage(ctx, target);
+    }
+
+    private void testCap() {
+        Context ctx = getContext();
+        SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
+        long capRaw = prefs.getLong("usage_cap_raw_bytes", -1L);
+        if (capRaw < 0) {
+            Toast.makeText(ctx, "احفظ الحد أولاً", Toast.LENGTH_LONG).show();
+            return;
+        }
+        outputView.setText("=== اختبار تجاوز الحد ===\nالسقف المرسل: " + capRaw + " bytes\nجارٍ إرسال قيمة أعلى...\n");
+        new Thread(() -> {
+            String error = null;
+            try {
+                sendUsage(ctx, capRaw + 1000000000L);
+            } catch (Throwable t) {
+                error = t.getClass().getSimpleName() + ": " + t.getMessage();
+            }
+            long sent = prefs.getLong("last_usage_raw", -1L);
+            long used = prefs.getLong("usage_used_bytes", -1L);
+            String failure = error;
+            outputView.post(() -> {
+                StringBuilder out = new StringBuilder();
+                out.append("=== اختبار تجاوز الحد ===\n");
+                out.append("السقف المرسل: ").append(capRaw).append(" bytes\n");
+                out.append("القيمة المرسلة فعلاً: ").append(sent).append(" bytes\n");
+                out.append("قيمة اللوحة used_bytes: ").append(used).append(" bytes\n");
+                if (failure != null) {
+                    out.append("النتيجة: فشل — ").append(failure).append("\n");
+                } else if (sent == capRaw) {
+                    out.append("النتيجة: الحد يعمل — تم قص القيمة إلى السقف.\n");
+                } else {
+                    out.append("النتيجة: الحد لا يعمل — لم يتم القص.\n");
+                }
+                outputView.setText(out.toString());
+            });
+        }).start();
+    }
+
+    private void queryUsage() {
+        Context ctx = getContext();
+        SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
+        long lastRaw = prefs.getLong("last_usage_raw", -1L);
+        long used = prefs.getLong("usage_used_bytes", -1L);
+        long offset = prefs.getLong("usage_server_offset", -1L);
+        long queryRaw = lastRaw;
+        if (queryRaw < 0) {
+            queryRaw = used >= 0 && offset >= 0 ? Math.max(0L, used - offset) : 0L;
+        }
+        final long raw = queryRaw;
+        outputView.setText("=== استعلام الصرف ===\nجارٍ الاستعلام من السيرفر...\n");
+        new Thread(() -> {
+            String error = null;
+            try {
+                sendUsage(ctx, raw);
+            } catch (Throwable t) {
+                error = t.getClass().getSimpleName() + ": " + t.getMessage();
+            }
+            SharedPreferences after = ctx.getSharedPreferences("xray_local", 0);
+            long quota = after.getLong("usage_quota_bytes", -1L);
+            long usedNow = after.getLong("usage_used_bytes", -1L);
+            long synced = after.getLong("usage_synced_at", 0L);
+            float percent = after.getFloat("usage_percent", 0.0f);
+            String failure = error;
+            outputView.post(() -> {
+                StringBuilder out = new StringBuilder();
+                out.append("=== استعلام الصرف ===\n");
+                out.append("القيمة المرسلة للاستعلام: ").append(raw).append(" bytes\n");
+                out.append("quota_bytes: ").append(quota).append("\n");
+                out.append("used_bytes: ").append(usedNow).append(" bytes (")
+                        .append(usedNow >= 0 ? gbText(usedNow) : "?").append(" GB)\n");
+                out.append("usage_percent: ").append(String.format(Locale.US, "%.2f", percent)).append("\n");
+                out.append("usage_synced_at: ").append(synced).append("\n");
+                if (failure != null) {
+                    out.append("النتيجة: فشل — ").append(failure).append("\n");
+                } else {
+                    out.append("النتيجة: تم الاستعلام.\n");
+                }
+                outputView.setText(out.toString());
+            });
+        }).start();
     }
 
     private void copyText(String text, String label) {
