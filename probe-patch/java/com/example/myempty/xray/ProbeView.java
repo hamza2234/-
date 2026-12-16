@@ -949,11 +949,11 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         final Context ctx = getContext();
         final SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
         final long beforeSync = prefs.getLong("usage_synced_at", 0L);
+        final long priorUsed = prefs.getLong("usage_used_bytes", -1L);
         prefs.edit()
                 .putLong("usage_used_bytes", usedBytes)
                 .putLong("usage_quota_bytes", quotaBytes)
                 .putFloat("usage_percent", quotaBytes > 0 ? (float) ((usedBytes * 100.0d) / quotaBytes) : 0.0f)
-                .putLong("usage_override_bytes", usedBytes)
                 .apply();
 
         outputView.setText("=== حفظ العداد ===\n"
@@ -964,9 +964,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         new Thread(() -> {
             String error = null;
             try {
-                Class<?> kc0 = Class.forName("a.kc0");
-                Method am = kc0.getMethod("am", Context.class);
-                am.invoke(null, ctx);
+                syncUsage(ctx, usedBytes, priorUsed);
             } catch (Throwable t) {
                 error = t.getClass().getSimpleName() + ": " + t.getMessage();
             } finally {
@@ -1006,6 +1004,44 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                 outputView.setText(out.toString());
             });
         }).start();
+    }
+
+    private void sendUsage(Context ctx, long raw) throws Exception {
+        SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
+        prefs.edit().putLong("usage_override_bytes", raw).apply();
+        try {
+            Class<?> kc0 = Class.forName("a.kc0");
+            Method am = kc0.getMethod("am", Context.class);
+            am.invoke(null, ctx);
+        } finally {
+            prefs.edit().remove("usage_override_bytes").apply();
+        }
+    }
+
+    private void syncUsage(Context ctx, long desired, long priorUsed) throws Exception {
+        SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
+        long offset = prefs.getLong("usage_server_offset", -1L);
+        long lastRaw = prefs.getLong("last_usage_raw", -1L);
+
+        if (offset < 0 && lastRaw >= 0 && priorUsed >= lastRaw) {
+            offset = priorUsed - lastRaw;
+            prefs.edit().putLong("usage_server_offset", offset).apply();
+        }
+
+        if (offset < 0) {
+            long probe = priorUsed > 0 ? priorUsed : 1L;
+            sendUsage(ctx, probe);
+            long sent = prefs.getLong("last_usage_raw", probe);
+            long got = prefs.getLong("usage_used_bytes", -1L);
+            if (sent >= 0 && got >= sent) {
+                offset = got - sent;
+                prefs.edit().putLong("usage_server_offset", offset).apply();
+            } else {
+                offset = 0;
+            }
+        }
+
+        sendUsage(ctx, Math.max(0L, desired - offset));
     }
 
     private void copyText(String text, String label) {
