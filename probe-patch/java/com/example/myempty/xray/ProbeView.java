@@ -219,6 +219,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         addButton(root, "نسخ رابط التكوين", () -> copyConfig(false));
         addButton(root, "نسخ Xray JSON", () -> copyConfig(true));
         addButton(root, "نسخ تكوين نظيف (بدون proxyfb فارغ)", this::copyCleanConfig);
+        addButton(root, "نسخ تكوين محمول (VLESS مباشر)", this::copyPortableConfig);
         addButton(root, "نسخ مشفر (AES-GCM)", this::copyEncryptedConfig);
 
         TextView resultTitle = new TextView(getContext());
@@ -764,6 +765,53 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         }
         String raw = toXrayJson(link);
         copyText(cleanConfig(raw), "تكوين نظيف");
+    }
+
+    private String portableConfig(String raw) {
+        try {
+            JSONObject root = new JSONObject(raw);
+            JSONArray inbounds = root.optJSONArray("inbounds");
+            if (inbounds != null) {
+                for (int i = inbounds.length() - 1; i >= 0; i--) {
+                    JSONObject inbound = inbounds.optJSONObject(i);
+                    if (inbound != null && "xray-app-socks".equals(inbound.optString("tag"))) {
+                        inbounds.remove(i);
+                    }
+                }
+            }
+            JSONArray outbounds = root.optJSONArray("outbounds");
+            if (outbounds != null) {
+                for (int i = outbounds.length() - 1; i >= 0; i--) {
+                    JSONObject outbound = outbounds.optJSONObject(i);
+                    if (outbound == null) continue;
+                    if ("proxyfb".equals(outbound.optString("tag"))) {
+                        outbounds.remove(i);
+                        continue;
+                    }
+                    JSONObject stream = outbound.optJSONObject("streamSettings");
+                    if (stream == null) continue;
+                    if ("raw".equals(stream.optString("network"))) {
+                        stream.put("network", "tcp");
+                    }
+                    JSONObject sockopt = stream.optJSONObject("sockopt");
+                    if (sockopt != null && "proxyfb".equals(sockopt.optString("dialerProxy"))) {
+                        sockopt.remove("dialerProxy");
+                    }
+                }
+            }
+            return root.toString(2);
+        } catch (Throwable ignored) {
+            return raw;
+        }
+    }
+
+    private void copyPortableConfig() {
+        String link = selectedConfig();
+        if (link.isEmpty()) {
+            Toast.makeText(getContext(), "لا يوجد تكوين محدد", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        copyText(portableConfig(toXrayJson(link)), "تكوين محمول");
     }
 
     private void copyConfig(boolean json) {
