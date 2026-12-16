@@ -33,8 +33,8 @@ def patch_manifest():
 def patch_version():
     p = WORK / "apktool.yml"
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"versionCode:\s*\d+", "versionCode: 91", s, count=1)
-    s = re.sub(r"versionName:\s*\S+", "versionName: 9.1-mazaj", s, count=1)
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 92", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 9.2-mazaj", s, count=1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -312,6 +312,21 @@ def patch_usage_override():
         "    :cond_override"
     )
     body = body[:pos] + override + body[pos:]
+
+    raw = 'const-string v4, "usage_raw"'
+    raw_pos = body.find(raw)
+    if raw_pos < 0:
+        raise SystemExit("usage_raw not found")
+    put_pos = body.find("move-result-object v0", raw_pos)
+    if put_pos < 0:
+        raise SystemExit("usage_raw put not found")
+    put_pos += len("move-result-object v0")
+    body = body[:put_pos] + (
+        '\n\n    const-string v4, "used_bytes"\n\n'
+        '    invoke-virtual {v0, v4, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;J)Lorg/json/JSONObject;\n\n'
+        '    move-result-object v0'
+    ) + body[put_pos:]
+
     s = s[:start] + body + s[end:]
     p.write_text(s, encoding="utf-8")
 

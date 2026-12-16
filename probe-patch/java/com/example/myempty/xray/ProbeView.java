@@ -230,16 +230,24 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
 
         SharedPreferences usagePrefs = getContext().getSharedPreferences("xray_local", 0);
         addLabel(root, "العداد المحلي — الجيجابايت المستهلكة");
-        usageInput = addInput(root, "مثال: 2.50", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        TextView usageHint = new TextView(getContext());
+        usageHint.setText("اكتب 2 لتعني 2 GB. لا تكتب 0.02 إلا إذا أردت 20 ميجابايت.");
+        usageHint.setTextSize(11);
+        usageHint.setTextColor(Color.rgb(161, 161, 170));
+        root.addView(usageHint);
+        usageInput = addInput(root, "مثال: 2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         usageInput.setTextDirection(View.TEXT_DIRECTION_LTR);
+        usageInput.setSelectAllOnFocus(true);
         usageInput.setText(gbText(usagePrefs.getLong("usage_used_bytes", 0L)));
 
         addLabel(root, "إجمالي الباقة (جيجابايت، اختياري)");
         quotaInput = addInput(root, "مثال: 50", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         quotaInput.setTextDirection(View.TEXT_DIRECTION_LTR);
+        quotaInput.setSelectAllOnFocus(true);
         quotaInput.setText(gbText(usagePrefs.getLong("usage_quota_bytes", 0L)));
 
         addButton(root, "حفظ العداد وإرسال القيمة للوحة", this::saveUsage);
+        addButton(root, "نسخ المخرجات", this::copyOutput);
         }
 
         TextView resultTitle = new TextView(getContext());
@@ -974,18 +982,24 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                 float percent = after.getFloat("usage_percent", 0.0f);
                 StringBuilder out = new StringBuilder();
                 out.append("=== نتيجة حفظ العداد ===\n");
-                out.append("المحلي قبل الإرسال: ").append(gbText(usedBytes)).append(" GB\n");
-                if (failure != null) {
-                    out.append("فشل الإرسال: ").append(failure).append("\n");
-                } else if (serverSynced > beforeSync) {
-                    out.append("تم استلام رد من اللوحة بعد الإرسال.\n");
-                } else {
-                    out.append("لم يتغير وقت المزامنة؛ تحقق من الاتصال ورد اللوحة.\n");
-                }
+                out.append("القيمة المطلوبة: ").append(gbText(usedBytes)).append(" GB (")
+                        .append(usedBytes).append(" bytes)\n");
                 out.append("قيمة اللوحة quota_bytes: ").append(serverQuota).append("\n");
                 out.append("قيمة اللوحة used_bytes: ").append(serverUsed).append("\n");
                 out.append("قيمة اللوحة usage_percent: ").append(String.format(Locale.US, "%.2f", percent)).append("\n");
                 out.append("وقت المزامنة: ").append(serverSynced).append("\n");
+                if (failure != null) {
+                    out.append("النتيجة: فشل الإرسال — ").append(failure).append("\n");
+                } else if (serverSynced <= beforeSync) {
+                    out.append("النتيجة: لم يتغير وقت المزامنة؛ الطلب لم يصل أو الرد فارغ.\n");
+                } else if (serverUsed == usedBytes) {
+                    out.append("النتيجة: مطابق — السيرفر أعاد نفس القيمة المطلوبة.\n");
+                } else {
+                    out.append("النتيجة: غير مطابق — السيرفر لم يطبق القيمة المطلوبة.\n");
+                    long diff = serverUsed - usedBytes;
+                    out.append("الفرق: ").append(diff).append(" bytes (")
+                            .append(gbText(Math.abs(diff))).append(" GB)\n");
+                }
                 outputView.setText(out.toString());
             });
         }).start();
