@@ -33,8 +33,8 @@ def patch_manifest():
 def patch_version():
     p = WORK / "apktool.yml"
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"versionCode:\s*\d+", "versionCode: 99", s, count=1)
-    s = re.sub(r"versionName:\s*\S+", "versionName: 9.9-mazaj", s, count=1)
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 100", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 10.0-mazaj", s, count=1)
     p.write_text(s, encoding="utf-8")
 
 
