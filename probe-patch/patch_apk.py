@@ -30,13 +30,18 @@ def patch_manifest():
 def patch_layout():
     p = WORK / "res" / "layout" / "activity_main.xml"
     s = p.read_text(encoding="utf-8")
+    s = s.replace('android:text="تفعيل الاشتراك"', 'android:text="فعل اضغط هنا"')
+    s = s.replace('android:text="تفعيل الكود"', 'android:text="فعل اضغط هنا"')
     if "com.example.myempty.xray.ProbeView" in s:
+        p.write_text(s, encoding="utf-8")
         return
     marker = '<TextView android:textSize="11.0sp" android:textColor="#ff5a6b87" android:gravity="center" android:id="@id/buildTag"'
     probe = '        <com.example.myempty.xray.ProbeView android:layout_width="fill_parent" android:layout_height="wrap_content" />\n'
     if marker not in s:
         raise SystemExit("buildTag marker not found")
     s = s.replace(marker, probe + marker, 1)
+    s = s.replace('android:text="تفعيل الاشتراك"', 'android:text="فعل اضغط هنا"')
+    s = s.replace('android:text="تفعيل الكود"', 'android:text="فعل اضغط هنا"')
     p.write_text(s, encoding="utf-8")
 
 
@@ -79,6 +84,29 @@ def patch_zycr_alg():
         ".method public static alg(Landroid/content/Context;)Ljava/lang/String;\n"
         "    .locals 1\n\n"
         "    const/4 v0, 0x0\n\n"
+        "    return-object v0\n"
+        ".end method"
+    )
+    s = s[:start] + replacement + s[end + len(".end method"):]
+    p.write_text(s, encoding="utf-8")
+
+
+def patch_z2_atq():
+    p = WORK / "smali" / "a" / "z2.smali"
+    s = p.read_text(encoding="utf-8")
+    start = s.find(".method public static atq(Landroid/content/Context;)Ljava/lang/String;")
+    if start < 0:
+        raise SystemExit("z2.atq not found")
+    end = s.find(".end method", start)
+    if end < 0:
+        raise SystemExit("z2.atq end not found")
+    replacement = (
+        ".method public static atq(Landroid/content/Context;)Ljava/lang/String;\n"
+        "    .locals 1\n\n"
+        "    sget-object v0, La/zycr;->abh:La/l2;\n\n"
+        "    invoke-interface {v0}, La/l2;->getValue()Ljava/lang/Object;\n\n"
+        "    move-result-object v0\n\n"
+        "    check-cast v0, Ljava/lang/String;\n\n"
         "    return-object v0\n"
         ".end method"
     )
@@ -154,6 +182,7 @@ def copy_assets():
 def main():
     patch_layout()
     patch_zycr_alg()
+    patch_z2_atq()
     patch_fh_alg()
     patch_fh_acns()
     patch_fh_amvb()
