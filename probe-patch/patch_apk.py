@@ -245,6 +245,69 @@ def patch_z2_atq():
     p.write_text(s, encoding="utf-8")
 
 
+def patch_service_runtime_config():
+    p = WORK / "smali" / "com" / "example" / "myempty" / "xray" / "XrayVpnService.smali"
+    s = p.read_text(encoding="utf-8")
+    if "runtime_json" in s:
+        return
+    old1 = (
+        "    invoke-static {v0}, La/nh0;->aca(Ljava/lang/String;)Ljava/lang/String;\n"
+        "    move-result-object v0\n"
+        "    invoke-virtual {p2, v0}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n"
+    )
+    new1 = (
+        "    invoke-static {v0}, La/nh0;->aca(Ljava/lang/String;)Ljava/lang/String;\n"
+        "    move-result-object v0\n"
+        "    invoke-static {p0, v0}, Lcom/example/myempty/xray/XrayVpnService;->saveRuntimeConfig(Landroid/content/Context;Ljava/lang/String;)V\n"
+        "    invoke-virtual {p2, v0}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n"
+    )
+    old2 = (
+        "    invoke-static {p1}, La/nh0;->ak(Ljava/lang/String;)Ljava/lang/String;\n"
+        "    move-result-object v0\n"
+        "    invoke-virtual {p2, v0}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n"
+    )
+    new2 = (
+        "    invoke-static {p1}, La/nh0;->ak(Ljava/lang/String;)Ljava/lang/String;\n"
+        "    move-result-object v0\n"
+        "    invoke-static {p0, v0}, Lcom/example/myempty/xray/XrayVpnService;->saveRuntimeConfig(Landroid/content/Context;Ljava/lang/String;)V\n"
+        "    invoke-virtual {p2, v0}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n"
+    )
+    if old1 not in s:
+        raise SystemExit("service aca block not found")
+    if old2 not in s:
+        raise SystemExit("service ak block not found")
+    s = s.replace(old1, new1, 1).replace(old2, new2, 1)
+    method = '''
+.method public static saveRuntimeConfig(Landroid/content/Context;Ljava/lang/String;)V
+    .locals 3
+
+    const-string v0, "xray_local"
+
+    const/4 v1, 0x0
+
+    invoke-virtual {p0, v0, v1}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+
+    move-result-object v0
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v0
+
+    const-string v1, "runtime_json"
+
+    invoke-interface {v0, v1, p1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v0
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+
+    return-void
+.end method
+'''
+    s += method
+    p.write_text(s, encoding="utf-8")
+
+
 def patch_main_last_json():
     p = WORK / "smali" / "com" / "example" / "myempty" / "xray" / "MainActivity.smali"
     s = p.read_text(encoding="utf-8")
@@ -348,6 +411,7 @@ def main():
     patch_jd0_ao()
     patch_z2_atq()
     patch_main_last_json()
+    patch_service_runtime_config()
     patch_fh_alg()
     patch_fh_acns()
     patch_fh_amvb()

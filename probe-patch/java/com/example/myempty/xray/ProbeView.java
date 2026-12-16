@@ -212,6 +212,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         root.addView(configView);
 
         addButton(root, "عرض التكوين", this::showConfig);
+        addButton(root, "عرض Xray JSON الكامل", this::showXrayJson);
         addButton(root, "نسخ رابط التكوين", () -> copyConfig(false));
         addButton(root, "نسخ Xray JSON", () -> copyConfig(true));
         addButton(root, "نسخ مشفر (AES-GCM)", this::copyEncryptedConfig);
@@ -662,6 +663,15 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         configView.setText(link);
     }
 
+    private void showXrayJson() {
+        String link = selectedConfig();
+        if (link.isEmpty()) {
+            configView.setText("لا يوجد تكوين محدد. اختر سيرفراً وبروكسياً ثم اتصل أولاً.\n");
+            return;
+        }
+        configView.setText(toXrayJson(link));
+    }
+
     private void copyConfig(boolean json) {
         String link = selectedConfig();
         if (link.isEmpty()) {
@@ -676,6 +686,8 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     private String toXrayJson(String link) {
         try {
             SharedPreferences prefs = getContext().getSharedPreferences("xray_local", Context.MODE_PRIVATE);
+            String runtime = prefs.getString("runtime_json", "");
+            if (runtime != null && runtime.trim().startsWith("{")) return runtime.trim();
             String saved = prefs.getString("last_json", "");
             if (saved != null && saved.trim().startsWith("{")) return saved.trim();
         } catch (Throwable ignored) {
