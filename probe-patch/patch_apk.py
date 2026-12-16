@@ -261,13 +261,6 @@ def patch_service_runtime_config():
     if add1 < 0:
         raise SystemExit("service aca add not found")
     s = s[:add1] + save + s[add1:]
-    second = s.find(ak, add1 + len(save) + len(add))
-    if second < 0:
-        raise SystemExit("service ak call not found")
-    add2 = s.find(add, second)
-    if add2 < 0:
-        raise SystemExit("service ak add not found")
-    s = s[:add2] + save + s[add2:]
     method = '''
 .method public static saveRuntimeConfig(Landroid/content/Context;Ljava/lang/String;)V
     .locals 3
