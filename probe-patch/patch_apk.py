@@ -245,6 +245,35 @@ def patch_z2_atq():
     p.write_text(s, encoding="utf-8")
 
 
+def patch_main_last_json():
+    p = WORK / "smali" / "com" / "example" / "myempty" / "xray" / "MainActivity.smali"
+    s = p.read_text(encoding="utf-8")
+    if "last_json" in s:
+        return
+    old = (
+        "    :cond_8\n"
+        "    invoke-virtual {v3}, Lorg/json/JSONObject;->toString()Ljava/lang/String;\n"
+    )
+    new = (
+        "    :cond_8\n"
+        "    invoke-virtual {p0}, Lcom/example/myempty/xray/MainActivity;->ailk()Landroid/content/SharedPreferences;\n"
+        "    move-result-object v9\n"
+        "    invoke-interface {v9}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;\n"
+        "    move-result-object v9\n"
+        "    const-string v10, \"last_json\"\n"
+        "    invoke-virtual {v3}, Lorg/json/JSONObject;->toString()Ljava/lang/String;\n"
+        "    move-result-object v0\n"
+        "    invoke-interface {v9, v10, v0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;\n"
+        "    move-result-object v9\n"
+        "    invoke-interface {v9}, Landroid/content/SharedPreferences$Editor;->apply()V\n"
+        "    invoke-virtual {v3}, Lorg/json/JSONObject;->toString()Ljava/lang/String;\n"
+    )
+    if old not in s:
+        raise SystemExit("MainActivity abh return block not found")
+    s = s.replace(old, new, 1)
+    p.write_text(s, encoding="utf-8")
+
+
 def patch_fh_alg():
     p = WORK / "smali" / "a" / "fh.smali"
     s = p.read_text(encoding="utf-8")
@@ -318,6 +347,7 @@ def main():
     patch_zycr_signer()
     patch_jd0_ao()
     patch_z2_atq()
+    patch_main_last_json()
     patch_fh_alg()
     patch_fh_acns()
     patch_fh_amvb()

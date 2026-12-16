@@ -675,6 +675,12 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
 
     private String toXrayJson(String link) {
         try {
+            SharedPreferences prefs = getContext().getSharedPreferences("xray_local", Context.MODE_PRIVATE);
+            String saved = prefs.getString("last_json", "");
+            if (saved != null && saved.trim().startsWith("{")) return saved.trim();
+        } catch (Throwable ignored) {
+        }
+        try {
             JSONObject request = new JSONObject();
             request.put("apiVersion", 3);
             request.put("method", "convertShareLinksToXrayJson");
