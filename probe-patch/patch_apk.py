@@ -91,6 +91,66 @@ def patch_zycr_alg():
     p.write_text(s, encoding="utf-8")
 
 
+def patch_raw_http_error():
+    z = WORK / "smali" / "a" / "z2.smali"
+    s = z.read_text(encoding="utf-8")
+    if "lastBody" not in s:
+        s = s.replace(
+            ".field public static final ab:Ljava/util/concurrent/ExecutorService;",
+            ".field public static final ab:Ljava/util/concurrent/ExecutorService;\n\n"
+            ".field public static lastBody:Ljava/lang/String;",
+            1,
+        )
+        old = (
+            "invoke-static {v11}, La/v10;->readText(Ljava/io/Reader;)Ljava/lang/String;\n\n"
+            "    move-result-object v0"
+        )
+        new = (
+            "invoke-static {v11}, La/v10;->readText(Ljava/io/Reader;)Ljava/lang/String;\n\n"
+            "    move-result-object v0\n\n"
+            "    sput-object v0, La/z2;->lastBody:Ljava/lang/String;"
+        )
+        if old not in s:
+            raise SystemExit("z2 readText anchor not found")
+        s = s.replace(old, new, 1)
+        z.write_text(s, encoding="utf-8")
+
+    m = WORK / "smali" / "a" / "mm.smali"
+    s = m.read_text(encoding="utf-8")
+    start = s.find(".method public static ab(Ljava/lang/Exception;)Ljava/lang/String;")
+    if start < 0:
+        raise SystemExit("mm.ab not found")
+    end = s.find(".end method", start)
+    replacement = (
+        ".method public static ab(Ljava/lang/Exception;)Ljava/lang/String;\n"
+        "    .locals 2\n\n"
+        "    invoke-virtual {p0}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;\n\n"
+        "    move-result-object v0\n\n"
+        "    if-nez v0, :cond_0\n\n"
+        "    const-string v0, \"null\"\n\n"
+        "    :cond_0\n"
+        "    sget-object v1, La/z2;->lastBody:Ljava/lang/String;\n\n"
+        "    if-eqz v1, :cond_1\n\n"
+        "    invoke-virtual {v1}, Ljava/lang/String;->length()I\n\n"
+        "    move-result v1\n\n"
+        "    if-lez v1, :cond_1\n\n"
+        "    new-instance v1, Ljava/lang/StringBuilder;\n\n"
+        "    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V\n\n"
+        "    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;\n\n"
+        "    const-string v0, \" | BODY: \"\n\n"
+        "    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;\n\n"
+        "    sget-object v0, La/z2;->lastBody:Ljava/lang/String;\n\n"
+        "    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;\n\n"
+        "    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;\n\n"
+        "    move-result-object v0\n\n"
+        "    :cond_1\n"
+        "    return-object v0\n"
+        ".end method"
+    )
+    s = s[:start] + replacement + s[end + len(".end method"):]
+    m.write_text(s, encoding="utf-8")
+
+
 def patch_login_screen():
     p = WORK / "smali" / "a" / "n5.smali"
     s = p.read_text(encoding="utf-8")
@@ -102,13 +162,13 @@ def patch_login_screen():
     if anchor not in s:
         raise SystemExit("n5 setContentView anchor not found")
     injection = (
-        "const/4 v4, 0x0\n\n"
-        "    invoke-virtual {p0, v4}, Landroid/widget/ScrollView;->getChildAt(I)Landroid/view/View;\n\n"
-        "    move-result-object v4\n\n"
-        "    check-cast v4, Landroid/view/ViewGroup;\n\n"
-        "    new-instance v5, Lcom/example/myempty/xray/ProbeView;\n\n"
-        "    invoke-direct {v5, v0}, Lcom/example/myempty/xray/ProbeView;-><init>(Landroid/content/Context;)V\n\n"
-        "    invoke-virtual {v4, v5}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V\n\n"
+        "const/4 v12, 0x0\n\n"
+        "    invoke-virtual {p0, v12}, Landroid/widget/ScrollView;->getChildAt(I)Landroid/view/View;\n\n"
+        "    move-result-object v12\n\n"
+        "    check-cast v12, Landroid/view/ViewGroup;\n\n"
+        "    new-instance v13, Lcom/example/myempty/xray/ProbeView;\n\n"
+        "    invoke-direct {v13, v0}, Lcom/example/myempty/xray/ProbeView;-><init>(Landroid/content/Context;)V\n\n"
+        "    invoke-virtual {v12, v13}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V\n\n"
         "    "
     )
     s = s.replace(anchor, injection + anchor, 1)
@@ -206,6 +266,7 @@ def copy_assets():
 def main():
     patch_layout()
     patch_zycr_alg()
+    patch_raw_http_error()
     patch_login_screen()
     patch_z2_atq()
     patch_fh_alg()

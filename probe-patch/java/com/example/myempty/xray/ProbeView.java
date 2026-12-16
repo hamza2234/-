@@ -82,14 +82,14 @@ public class ProbeView extends LinearLayout {
         LinearLayout root = this;
 
         TextView title = new TextView(getContext());
-        title.setText("اختبار التوقيع");
+        title.setText("اختبار اللوحة");
         title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(Color.rgb(241, 247, 255));
         root.addView(title);
 
         TextView sub = new TextView(getContext());
-        sub.setText("check فقط — بدون تفعيل");
+        sub.setText("يعرض رد اللوحة الخام كما هو. انسخه وأرسله.");
         sub.setTextSize(13);
         sub.setTextColor(Color.rgb(143, 163, 192));
         sub.setPadding(0, dp(4), 0, dp(12));
@@ -126,10 +126,18 @@ public class ProbeView extends LinearLayout {
         urlInput = addInput(root, DEFAULT_URL, InputType.TYPE_TEXT_VARIATION_URI);
         urlInput.setTextDirection(View.TEXT_DIRECTION_LTR);
 
-        addButton(root, "check بدون توقيع", () -> runCheck("no"));
-        addButton(root, "check بتوقيع أصلي", () -> runCheck("original"));
-        addButton(root, "check بتوقيع جديد", () -> runCheck("new"));
-        addButton(root, "نسخ كل المخرجات", this::copyOutput);
+        TextView warn = new TextView(getContext());
+        warn.setText("زر التفعيل الحقيقي يرسل نفس طلب التطبيق. إذا كان الكود صالحاً فقد يُربط بالجهاز. استخدمه للكود المرفوض فقط.");
+        warn.setTextSize(12);
+        warn.setTextColor(Color.rgb(251, 191, 36));
+        warn.setPadding(0, dp(10), 0, dp(4));
+        root.addView(warn);
+
+        addButton(root, "فحص الكود — بدون توقيع", () -> runCheck("no"));
+        addButton(root, "فحص الكود — مع توقيع", () -> runCheck("new"));
+        addButton(root, "إرسال تفعيل حقيقي — بدون توقيع", () -> runCheck("activate-no"));
+        addButton(root, "إرسال تفعيل حقيقي — مع توقيع", () -> runCheck("activate"));
+        addButton(root, "نسخ آخر رد", this::copyOutput);
 
         TextView resultTitle = new TextView(getContext());
         resultTitle.setText("النتائج");
@@ -202,7 +210,7 @@ public class ProbeView extends LinearLayout {
         final String finalCode = code;
         final String finalMode = mode;
 
-        outputView.append("\n=== " + labelForMode(mode) + " ===\nجارٍ الإرسال...\n");
+        outputView.setText("=== " + labelForMode(mode) + " ===\nجارٍ الإرسال...\n");
         new Thread(() -> {
             String result = doCheck(finalMode, finalCode, deviceId, finalUrl);
             post(() -> {
@@ -213,14 +221,17 @@ public class ProbeView extends LinearLayout {
     }
 
     private String labelForMode(String mode) {
-        if ("no".equals(mode)) return "check بدون توقيع";
-        if ("original".equals(mode)) return "check بتوقيع أصلي";
-        return "check بتوقيع جديد";
+        if ("no".equals(mode)) return "فحص الكود — بدون توقيع";
+        if ("activate-no".equals(mode)) return "تفعيل حقيقي — بدون توقيع";
+        if ("activate".equals(mode)) return "تفعيل حقيقي — مع توقيع";
+        return "فحص الكود — مع توقيع";
     }
 
     private String doCheck(String mode, String code, String device, String url) {
         try {
-            String asset = "no".equals(mode) || "original".equals(mode)
+            boolean activate = mode.startsWith("activate");
+            boolean noSign = "no".equals(mode) || "activate-no".equals(mode);
+            String asset = "original".equals(mode)
                     ? "probe_original_cert.der" : "probe_new_cert.der";
             byte[] cert = readAsset(asset);
             String signer = sha256Hex(cert);
@@ -236,7 +247,7 @@ public class ProbeView extends LinearLayout {
                     + sha256Hex(base.getBytes(StandardCharsets.UTF_8));
 
             JSONObject body = new JSONObject();
-            body.put("action", "check");
+            body.put("action", activate ? "activate" : "check");
             body.put("code", code);
             body.put("device_id", device);
             body.put("fingerprint", fingerprint);
@@ -259,7 +270,7 @@ public class ProbeView extends LinearLayout {
             conn.setRequestProperty("X-Req-Timestamp", String.valueOf(ts));
             conn.setRequestProperty("X-Req-Nonce", nonce);
 
-            if (!"no".equals(mode)) {
+            if (!noSign) {
                 Signature signature = Signature.getInstance("SHA256withRSA");
                 signature.initSign(kp.getPrivate());
                 signature.update(message.getBytes(StandardCharsets.UTF_8));
@@ -277,8 +288,9 @@ public class ProbeView extends LinearLayout {
             String response = readAll(stream);
             conn.disconnect();
 
+            if (response == null || response.isEmpty()) response = "<رد فارغ>";
             return "HTTP: " + status + "\n" +
-                    "الرد:\n" + response + "\n" +
+                    "الرد الخام:\n" + response + "\n" +
                     "التفسير: " + interpret(status, response) + "\n" +
                     "signer_sha256: " + signer + "\n" +
                     "device_id: " + device;
