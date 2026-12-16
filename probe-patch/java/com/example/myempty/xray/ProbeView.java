@@ -52,6 +52,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     private EditText quotaInput;
     private EditText capInput;
     private TextView outputView;
+    private TextView statusView;
     private TextView configView;
     private String mode = "all";
 
@@ -230,37 +231,21 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         addButton(root, "نسخ مشفر (AES-GCM)", this::copyEncryptedConfig);
 
         SharedPreferences usagePrefs = getContext().getSharedPreferences("xray_local", 0);
-        addLabel(root, "العداد المحلي — الجيجابايت المستهلكة");
+        addLabel(root, "الحد الأقصى للعداد (GB، 0 = بدون حد)");
         TextView usageHint = new TextView(getContext());
-        usageHint.setText("اكتب 1 لتعني 1 GB عشري (1,000,000,000 بايت).");
+        usageHint.setText("اكتب 2 لتعني 2 GB. عند التثبيت يتوقف العداد عن الزيادة.");
         usageHint.setTextSize(11);
         usageHint.setTextColor(Color.rgb(161, 161, 170));
         root.addView(usageHint);
-        usageInput = addInput(root, "مثال: 2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        usageInput.setTextDirection(View.TEXT_DIRECTION_LTR);
-        usageInput.setSelectAllOnFocus(true);
-        usageInput.setText(gbText(usagePrefs.getLong("usage_used_bytes", 0L)));
-
-        addLabel(root, "إجمالي الباقة (جيجابايت، اختياري)");
-        quotaInput = addInput(root, "مثال: 50", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        quotaInput.setTextDirection(View.TEXT_DIRECTION_LTR);
-        quotaInput.setSelectAllOnFocus(true);
-        quotaInput.setText(gbText(usagePrefs.getLong("usage_quota_bytes", 0L)));
-
-        addLabel(root, "الحد الأقصى للعداد (GB، 0 = بدون حد)");
         capInput = addInput(root, "مثال: 2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         capInput.setTextDirection(View.TEXT_DIRECTION_LTR);
         capInput.setSelectAllOnFocus(true);
         capInput.setText(gbText(usagePrefs.getLong("usage_cap_bytes", 0L)));
 
-        addButton(root, "حفظ العداد وإرسال القيمة للوحة", this::saveUsage);
         addButton(root, "تثبيت الحد الآن", this::lockUsage);
         addButton(root, "تثبيت فوق الحالي +1 ميجا", this::lockAboveCurrent);
-        addButton(root, "تثبيت فوق الحالي +10 ميجا", this::lockAboveCurrent10);
-        addButton(root, "اختبار تجاوز الحد", this::testCap);
-        addButton(root, "إيقاف/تشغيل المزامنة التلقائية", this::toggleSync);
-        addButton(root, "استعلام عن الصرف من السيرفر", this::queryUsage);
-        addButton(root, "تصفير الاستهلاك (اختبار)", this::resetUsage);
+        addButton(root, "اختبار منع الزيادة (يجب أن يرسل 0)", this::testPeriodicClamp);
+        addButton(root, "استعلام عن الرصيد", this::queryUsage);
         addButton(root, "نسخ المخرجات", this::copyOutput);
         }
 
@@ -271,6 +256,15 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         resultTitle.setTextColor(Color.rgb(245, 245, 245));
         resultTitle.setPadding(0, dp(18), 0, dp(6));
         root.addView(resultTitle);
+
+        statusView = new TextView(getContext());
+        statusView.setTextSize(16);
+        statusView.setTypeface(Typeface.DEFAULT_BOLD);
+        statusView.setTextColor(Color.rgb(161, 161, 170));
+        statusView.setPadding(dp(12), dp(12), dp(12), dp(12));
+        statusView.setBackgroundColor(Color.rgb(22, 22, 27));
+        statusView.setText("لم يتم الاختبار بعد");
+        root.addView(statusView);
 
         outputView = new TextView(getContext());
         outputView.setTextSize(12);
@@ -941,6 +935,21 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         return String.format(Locale.US, "%.2f", bytes / 1000000000.0d);
     }
 
+    private String sizeText(long bytes) {
+        if (Math.abs(bytes) >= 1000000000L) {
+            return gbText(bytes) + " GB";
+        }
+        return String.format(Locale.US, "%.2f MB", bytes / 1000000.0d);
+    }
+
+    private void setStatus(String text, int color) {
+        if (statusView == null) {
+            return;
+        }
+        statusView.setText(text);
+        statusView.setTextColor(color);
+    }
+
     private void saveUsage() {
         double usedGb;
         double quotaGb;
@@ -1070,6 +1079,55 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         }
     }
 
+    private void testPeriodicClamp() {
+        Context ctx = getContext();
+        SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
+        prefs.edit()
+                .putLong("usage_cap_raw_bytes", 0L)
+                .putBoolean("usage_report_disabled", true)
+                .apply();
+        prefs.edit().remove("usage_override_bytes").apply();
+        setStatus("جارٍ اختبار منع الزيادة...", Color.rgb(251, 191, 36));
+        outputView.setText("=== اختبار منع الزيادة ===\nجارٍ تشغيل نفس مسار المزامنة الدورية...\n");
+        new Thread(() -> {
+            long before = prefs.getLong("usage_used_bytes", -1L);
+            long after = -1L;
+            long actual = -1L;
+            String error = null;
+            try {
+                Class<?> kc0 = Class.forName("a.kc0");
+                Method am = kc0.getMethod("am", Context.class);
+                am.invoke(null, ctx);
+                after = prefs.getLong("usage_used_bytes", -1L);
+                actual = prefs.getLong("last_usage_raw", -1L);
+            } catch (Throwable t) {
+                error = t.getClass().getSimpleName() + ": " + t.getMessage();
+            }
+            long finalBefore = before;
+            long finalAfter = after;
+            long finalActual = actual;
+            String failure = error;
+            outputView.post(() -> {
+                StringBuilder out = new StringBuilder();
+                out.append("=== اختبار منع الزيادة ===\n");
+                out.append("الرصيد قبل: ").append(finalBefore >= 0 ? sizeText(finalBefore) : "غير معروف").append("\n");
+                out.append("القيمة التي أرسلها التطبيق: ").append(finalActual >= 0 ? sizeText(finalActual) : "غير معروفة").append("\n");
+                out.append("الرصيد بعد: ").append(finalAfter >= 0 ? sizeText(finalAfter) : "غير معروف").append("\n");
+                if (failure != null) {
+                    out.append("الحالة: فشل — ").append(failure).append("\n");
+                    setStatus("فشل الاختبار — راجع التفاصيل", Color.rgb(248, 113, 113));
+                } else if (finalActual == 0L && finalAfter == finalBefore) {
+                    out.append("الحالة: ناجح — المزامنة الدورية أرسلت 0 ولم يتغير الرصيد.\n");
+                    setStatus("ناجح — منع الزيادة يعمل", Color.rgb(52, 211, 153));
+                } else {
+                    out.append("الحالة: فشل — الرصيد تغيّر أو أُرسلت قيمة غير صفر.\n");
+                    setStatus("فشل — القص لا يعمل", Color.rgb(248, 113, 113));
+                }
+                outputView.setText(out.toString());
+            });
+        }).start();
+    }
+
     private void lockAboveCurrent() {
         lockAboveCurrent(1000000L);
     }
@@ -1081,12 +1139,15 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     private void lockAboveCurrent(long step) {
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
-        outputView.setText("=== تثبيت فوق الحالي +" + (step / 1000000L) + " ميجا ===\nجارٍ قراءة رصيد السيرفر...\n");
+        setStatus("جارٍ تثبيت السقف...", Color.rgb(251, 191, 36));
+        outputView.setText("=== تثبيت السقف فوق الرصيد الحالي ===\n"
+                + "الزيادة المطلوبة: " + sizeText(step) + "\nجارٍ قراءة الرصيد...\n");
         new Thread(() -> {
             long before = -1L;
             long after = -1L;
             long cap = -1L;
             long sent = step;
+            long actual = -1L;
             String error = null;
             try {
                 sendUsage(ctx, 0L);
@@ -1102,6 +1163,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                         .apply();
                 sendUsage(ctx, sent);
                 after = prefs.getLong("usage_used_bytes", -1L);
+                actual = prefs.getLong("last_usage_raw", -1L);
             } catch (Throwable t) {
                 error = t.getClass().getSimpleName() + ": " + t.getMessage();
             } finally {
@@ -1111,27 +1173,32 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
             long finalAfter = after;
             long finalCap = cap;
             long finalSent = sent;
+            long finalActual = actual;
             String failure = error;
             outputView.post(() -> {
                 if (finalCap > 0) {
                     capInput.setText(gbText(finalCap));
                 }
                 StringBuilder out = new StringBuilder();
-                out.append("=== تثبيت فوق الحالي +").append(finalSent / 1000000L).append(" ميجا ===\n");
-                out.append("رصيد السيرفر قبل: ").append(finalBefore).append(" bytes\n");
-                out.append("السقف الجديد: ").append(finalCap).append(" bytes (")
-                        .append(gbText(finalCap)).append(" GB)\n");
-                out.append("القيمة المطلوبة: ").append(finalSent).append(" bytes\n");
-                out.append("القيمة المرسلة فعلاً: ").append(prefs.getLong("last_usage_raw", -1L)).append(" bytes\n");
-                out.append("رصيد السيرفر بعد: ").append(finalAfter).append(" bytes\n");
+                out.append("=== تثبيت السقف فوق الرصيد الحالي ===\n");
+                out.append("الرصيد قبل: ").append(finalBefore >= 0 ? sizeText(finalBefore) : "غير معروف").append("\n");
+                out.append("السقف الجديد: ").append(finalCap > 0 ? sizeText(finalCap) : "غير معروف").append("\n");
+                out.append("الزيادة المطلوبة: ").append(sizeText(finalSent)).append("\n");
+                out.append("القيمة التي وصلت فعلاً: ").append(finalActual >= 0 ? sizeText(finalActual) : "غير معروفة").append("\n");
+                out.append("الرصيد بعد: ").append(finalAfter >= 0 ? sizeText(finalAfter) : "غير معروف").append("\n");
                 if (failure != null) {
-                    out.append("النتيجة: فشل — ").append(failure).append("\n");
+                    out.append("الحالة: فشل — ").append(failure).append("\n");
+                    setStatus("فشل التثبيت — راجع التفاصيل", Color.rgb(248, 113, 113));
+                } else if (finalActual != finalSent) {
+                    out.append("الحالة: فشل — التطبيق لم يرسل القيمة المطلوبة.\n");
+                    setStatus("فشل — لم تُرسل القيمة المطلوبة", Color.rgb(248, 113, 113));
                 } else if (finalAfter == finalCap) {
-                    out.append("النتيجة: مثبت. كل مزامنة قادمة ترسل 0.\n");
+                    out.append("الحالة: ناجح — السقف مثبت. المزامنة القادمة ترسل 0.\n");
+                    setStatus("ناجح — السقف مثبت والعداد لن يزيد", Color.rgb(52, 211, 153));
                 } else {
-                    out.append("النتيجة: غير مطابق؛ راجع القيم.\n");
+                    out.append("الحالة: تجاوز/عدم تطابق — راجع الفرق.\n");
+                    setStatus("تجاوز الحد — راجع التفاصيل", Color.rgb(248, 113, 113));
                 }
-                out.append("المزامنة التلقائية: متوقفة.\n");
                 outputView.setText(out.toString());
             });
         }).start();
@@ -1140,28 +1207,40 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     private void lockUsage() {
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
-        long cap = prefs.getLong("usage_cap_bytes", 0L);
-        if (cap <= 0) {
-            Toast.makeText(ctx, "احفظ الحد أولاً", Toast.LENGTH_LONG).show();
+        double capGb;
+        try {
+            String capText = capInput.getText().toString().trim().replace(',', '.');
+            capGb = capText.isEmpty() ? 0.0d : Double.parseDouble(capText);
+        } catch (Throwable t) {
+            Toast.makeText(ctx, "أدخل الحد بالجيجابايت", Toast.LENGTH_LONG).show();
             return;
         }
-        outputView.setText("=== تثبيت الحد ===\nالسقف: " + gbText(cap) + " GB\nجارٍ قراءة رصيد السيرفر...\n");
+        final long cap = Math.round(capGb * 1000000000.0d);
+        if (cap <= 0) {
+            Toast.makeText(ctx, "أدخل حداً أكبر من صفر", Toast.LENGTH_LONG).show();
+            return;
+        }
+        prefs.edit().putLong("usage_cap_bytes", cap).apply();
+        setStatus("جارٍ تثبيت الحد...", Color.rgb(251, 191, 36));
+        outputView.setText("=== تثبيت الحد ===\nالحد المطلوب: " + sizeText(cap)
+                + "\nجارٍ قراءة رصيد السيرفر...\n");
         new Thread(() -> {
             long before = -1L;
             long after = -1L;
             long sent = 0L;
+            long actual = -1L;
             String error = null;
             try {
                 sendUsage(ctx, 0L);
                 before = prefs.getLong("usage_used_bytes", -1L);
-                long delta = before >= 0 ? Math.max(0L, cap - before) : cap;
-                sent = delta;
+                sent = before >= 0 ? Math.max(0L, cap - before) : cap;
                 prefs.edit()
-                        .putLong("usage_cap_raw_bytes", delta)
+                        .putLong("usage_cap_raw_bytes", sent)
                         .putBoolean("usage_report_disabled", true)
                         .apply();
-                sendUsage(ctx, delta);
+                sendUsage(ctx, sent);
                 after = prefs.getLong("usage_used_bytes", -1L);
+                actual = prefs.getLong("last_usage_raw", -1L);
             } catch (Throwable t) {
                 error = t.getClass().getSimpleName() + ": " + t.getMessage();
             } finally {
@@ -1170,24 +1249,30 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
             long finalBefore = before;
             long finalAfter = after;
             long finalSent = sent;
+            long finalActual = actual;
             String failure = error;
             outputView.post(() -> {
+                capInput.setText(gbText(cap));
                 StringBuilder out = new StringBuilder();
                 out.append("=== تثبيت الحد ===\n");
-                out.append("السقف: ").append(gbText(cap)).append(" GB (").append(cap).append(" bytes)\n");
-                out.append("رصيد السيرفر قبل: ").append(finalBefore).append(" bytes\n");
-                out.append("القيمة المرسلة: ").append(finalSent).append(" bytes\n");
-                out.append("رصيد السيرفر بعد: ").append(finalAfter).append(" bytes\n");
+                out.append("الحد المطلوب: ").append(sizeText(cap)).append("\n");
+                out.append("الرصيد قبل التثبيت: ").append(finalBefore >= 0 ? sizeText(finalBefore) : "غير معروف").append("\n");
+                out.append("الفرق الذي أرسله التطبيق: ").append(sizeText(finalSent)).append("\n");
+                out.append("القيمة التي وصلت فعلاً: ").append(finalActual >= 0 ? sizeText(finalActual) : "غير معروفة").append("\n");
+                out.append("الرصيد بعد التثبيت: ").append(finalAfter >= 0 ? sizeText(finalAfter) : "غير معروف").append("\n");
                 if (failure != null) {
-                    out.append("النتيجة: فشل — ").append(failure).append("\n");
+                    out.append("الحالة: فشل — ").append(failure).append("\n");
+                    setStatus("فشل التثبيت — راجع التفاصيل", Color.rgb(248, 113, 113));
                 } else if (finalBefore > cap) {
-                    out.append("النتيجة: السيرفر فوق السقف مسبقاً؛ أرسلنا 0 ولا يمكن إنقاصه من التطبيق.\n");
-                } else if (finalAfter == cap) {
-                    out.append("النتيجة: مثبت على السقف. كل مزامنة قادمة ترسل 0.\n");
+                    out.append("الحالة: تجاوز الحد — السيرفر فوق السقف، ولا يمكن إنقاصه من التطبيق.\n");
+                    setStatus("تجاوز الحد — يحتاج تصفير من السيرفر", Color.rgb(248, 113, 113));
+                } else if (finalAfter == cap && finalActual == finalSent) {
+                    out.append("الحالة: ناجح — تم تثبيت السقف. المزامنة القادمة ترسل 0.\n");
+                    setStatus("ناجح — السقف مثبت والعداد لن يزيد", Color.rgb(52, 211, 153));
                 } else {
-                    out.append("النتيجة: لم يصل للسقف؛ أعد المحاولة أو راجع السيرفر.\n");
+                    out.append("الحالة: لم يثبت — راجع الفرق بين المرسل والواصل.\n");
+                    setStatus("لم يثبت — أعد المحاولة", Color.rgb(248, 113, 113));
                 }
-                out.append("المزامنة التلقائية: متوقفة.\n");
                 outputView.setText(out.toString());
             });
         }).start();
@@ -1287,34 +1372,45 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
     private void queryUsage() {
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
-        final long raw = 0L;
-        outputView.setText("=== استعلام الصرف ===\nجارٍ الاستعلام من السيرفر...\n");
+        setStatus("جارٍ قراءة الرصيد...", Color.rgb(251, 191, 36));
+        outputView.setText("=== استعلام عن الرصيد ===\nجارٍ الاتصال بالسيرفر...\n");
         new Thread(() -> {
             String error = null;
             try {
-                sendUsage(ctx, raw);
+                sendUsage(ctx, 0L);
             } catch (Throwable t) {
                 error = t.getClass().getSimpleName() + ": " + t.getMessage();
             }
             SharedPreferences after = ctx.getSharedPreferences("xray_local", 0);
             long quota = after.getLong("usage_quota_bytes", -1L);
             long usedNow = after.getLong("usage_used_bytes", -1L);
-            long synced = after.getLong("usage_synced_at", 0L);
-            float percent = after.getFloat("usage_percent", 0.0f);
+            long cap = after.getLong("usage_cap_bytes", 0L);
             String failure = error;
             outputView.post(() -> {
                 StringBuilder out = new StringBuilder();
-                out.append("=== استعلام الصرف ===\n");
-                out.append("القيمة المرسلة للاستعلام: ").append(raw).append(" bytes\n");
-                out.append("quota_bytes: ").append(quota).append("\n");
-                out.append("used_bytes: ").append(usedNow).append(" bytes (")
-                        .append(usedNow >= 0 ? gbText(usedNow) : "?").append(" GB)\n");
-                out.append("usage_percent: ").append(String.format(Locale.US, "%.2f", percent)).append("\n");
-                out.append("usage_synced_at: ").append(synced).append("\n");
+                out.append("=== استعلام عن الرصيد ===\n");
+                out.append("الرصيد على السيرفر: ").append(usedNow >= 0 ? sizeText(usedNow) : "غير معروف").append("\n");
+                if (quota > 0) {
+                    out.append("إجمالي الباقة: ").append(sizeText(quota)).append("\n");
+                }
+                out.append("السقف المثبت: ").append(cap > 0 ? sizeText(cap) : "بدون سقف").append("\n");
                 if (failure != null) {
-                    out.append("النتيجة: فشل — ").append(failure).append("\n");
+                    out.append("الحالة: فشل — ").append(failure).append("\n");
+                    setStatus("فشل الاستعلام — راجع التفاصيل", Color.rgb(248, 113, 113));
+                } else if (cap <= 0) {
+                    out.append("الحالة: لا يوجد سقف مثبت. العداد قد يزيد.\n");
+                    setStatus("تحذير — لا يوجد سقف مثبت", Color.rgb(251, 191, 36));
+                } else if (usedNow > cap) {
+                    long diff = usedNow - cap;
+                    out.append("الحالة: تجاوز الحد — الرصيد أكبر من السقف بـ ").append(sizeText(diff)).append(".\n");
+                    out.append("لا يمكن إنقاصه من التطبيق؛ يحتاج تصفيراً من السيرفر.\n");
+                    setStatus("تجاوز الحد — الرصيد فوق السقف", Color.rgb(248, 113, 113));
+                } else if (usedNow == cap) {
+                    out.append("الحالة: ناجح — الرصيد ثابت عند السقف ولا يزيد.\n");
+                    setStatus("ناجح — الرصيد ثابت عند السقف", Color.rgb(52, 211, 153));
                 } else {
-                    out.append("النتيجة: تم الاستعلام.\n");
+                    out.append("الحالة: تحت السقف — المتبقي ").append(sizeText(cap - usedNow)).append(".\n");
+                    setStatus("تحت السقف — لم يثبت بعد", Color.rgb(251, 191, 36));
                 }
                 outputView.setText(out.toString());
             });

@@ -33,8 +33,8 @@ def patch_manifest():
 def patch_version():
     p = WORK / "apktool.yml"
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"versionCode:\s*\d+", "versionCode: 104", s, count=1)
-    s = re.sub(r"versionName:\s*\S+", "versionName: 10.4-mazaj", s, count=1)
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 106", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 10.6-mazaj", s, count=1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -331,9 +331,9 @@ def patch_usage_override():
         '    move-result-wide v12\n\n'
         '    const-wide/16 v10, 0x0\n\n'
         '    cmp-long v10, v12, v10\n\n'
-        '    if-gez v10, :cond_cap\n\n'
+        '    if-ltz v10, :cond_cap\n\n'
         '    cmp-long v10, v1, v12\n\n'
-        '    if-gtz v10, :cond_cap\n\n'
+        '    if-lez v10, :cond_cap\n\n'
         '    move-wide v1, v12\n\n'
         '    :cond_cap'
     )
