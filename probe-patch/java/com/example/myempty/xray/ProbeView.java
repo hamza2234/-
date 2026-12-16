@@ -19,12 +19,14 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -213,8 +215,10 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
 
         addButton(root, "عرض التكوين", this::showConfig);
         addButton(root, "عرض Xray JSON الكامل", this::showXrayJson);
+        addButton(root, "تشخيص اكتمال التكوين", this::showDiagnostics);
         addButton(root, "نسخ رابط التكوين", () -> copyConfig(false));
         addButton(root, "نسخ Xray JSON", () -> copyConfig(true));
+        addButton(root, "نسخ تكوين نظيف (بدون proxyfb فارغ)", this::copyCleanConfig);
         addButton(root, "نسخ مشفر (AES-GCM)", this::copyEncryptedConfig);
 
         TextView resultTitle = new TextView(getContext());
@@ -670,6 +674,96 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
             return;
         }
         configView.setText(toXrayJson(link));
+    }
+
+    private void showDiagnostics() {
+        SharedPreferences prefs = getContext().getSharedPreferences("xray_local", Context.MODE_PRIVATE);
+        int selectedProxy = prefs.getInt("selected_proxy", 0);
+        String runtime = prefs.getString("runtime_json", "");
+        int proxyCount = -1;
+        try {
+            Field field = getContext().getClass().getField("aera");
+            Object value = field.get(getContext());
+            if (value instanceof JSONArray) proxyCount = ((JSONArray) value).length();
+        } catch (Throwable ignored) {
+        }
+        String address = "";
+        try {
+            JSONObject json = new JSONObject(runtime);
+            JSONArray outbounds = json.optJSONArray("outbounds");
+            if (outbounds != null) {
+                for (int i = 0; i < outbounds.length(); i++) {
+                    JSONObject outbound = outbounds.optJSONObject(i);
+                    if (outbound != null && "proxyfb".equals(outbound.optString("tag"))) {
+                        JSONArray servers = outbound.optJSONObject("settings") == null
+                                ? null : outbound.optJSONObject("settings").optJSONArray("servers");
+                        if (servers != null && servers.length() > 0) {
+                            address = servers.optJSONObject(0).optString("address", "");
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        StringBuilder text = new StringBuilder();
+        text.append("selected_proxy = ").append(selectedProxy).append('\n');
+        text.append("aera.length = ").append(proxyCount).append('\n');
+        text.append("proxyfb.address = ").append(address.isEmpty() ? "(فارغ)" : address).append('\n');
+        text.append("runtime_json = ").append(runtime.isEmpty() ? "(غير موجود)" : runtime.length() + " حرف").append('\n');
+        if (selectedProxy == 0) {
+            text.append("\nالسبب: لم يتم اختيار بروكسي (بدون بروكسي = 0).\n");
+        } else if (address.isEmpty()) {
+            text.append("\nالبروكسي محدد لكن عنوانه فارغ في بيانات اللوحة.\n");
+        } else {
+            text.append("\nproxyfb مكتمل بالعنوان والمنفذ.\n");
+        }
+        configView.setText(text.toString());
+    }
+
+    private String cleanConfig(String raw) {
+        try {
+            JSONObject root = new JSONObject(raw);
+            JSONArray outbounds = root.optJSONArray("outbounds");
+            if (outbounds == null) return raw;
+            JSONObject proxyfb = null;
+            boolean empty = true;
+            for (int i = 0; i < outbounds.length(); i++) {
+                JSONObject outbound = outbounds.optJSONObject(i);
+                if (outbound != null && "proxyfb".equals(outbound.optString("tag"))) {
+                    proxyfb = outbound;
+                    JSONArray servers = outbound.optJSONObject("settings") == null
+                            ? null : outbound.optJSONObject("settings").optJSONArray("servers");
+                    if (servers != null && servers.length() > 0) {
+                        empty = servers.optJSONObject(0).optString("address", "").trim().isEmpty();
+                    }
+                }
+            }
+            if (proxyfb == null || !empty) return raw;
+            for (int i = outbounds.length() - 1; i >= 0; i--) {
+                JSONObject outbound = outbounds.optJSONObject(i);
+                if (outbound != null && "proxyfb".equals(outbound.optString("tag"))) {
+                    outbounds.remove(i);
+                } else if (outbound != null && outbound.optJSONObject("streamSettings") != null) {
+                    JSONObject sockopt = outbound.optJSONObject("streamSettings").optJSONObject("sockopt");
+                    if (sockopt != null && "proxyfb".equals(sockopt.optString("dialerProxy"))) {
+                        sockopt.remove("dialerProxy");
+                    }
+                }
+            }
+            return root.toString(2);
+        } catch (Throwable ignored) {
+            return raw;
+        }
+    }
+
+    private void copyCleanConfig() {
+        String link = selectedConfig();
+        if (link.isEmpty()) {
+            Toast.makeText(getContext(), "لا يوجد تكوين محدد", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String raw = toXrayJson(link);
+        copyText(cleanConfig(raw), "تكوين نظيف");
     }
 
     private void copyConfig(boolean json) {
