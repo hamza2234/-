@@ -250,33 +250,24 @@ def patch_service_runtime_config():
     s = p.read_text(encoding="utf-8")
     if "runtime_json" in s:
         return
-    old1 = (
-        "    invoke-static {v0}, La/nh0;->aca(Ljava/lang/String;)Ljava/lang/String;\n"
-        "    move-result-object v0\n"
-        "    invoke-virtual {p2, v0}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n"
-    )
-    new1 = (
-        "    invoke-static {v0}, La/nh0;->aca(Ljava/lang/String;)Ljava/lang/String;\n"
-        "    move-result-object v0\n"
-        "    invoke-static {p0, v0}, Lcom/example/myempty/xray/XrayVpnService;->saveRuntimeConfig(Landroid/content/Context;Ljava/lang/String;)V\n"
-        "    invoke-virtual {p2, v0}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n"
-    )
-    old2 = (
-        "    invoke-static {p1}, La/nh0;->ak(Ljava/lang/String;)Ljava/lang/String;\n"
-        "    move-result-object v0\n"
-        "    invoke-virtual {p2, v0}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n"
-    )
-    new2 = (
-        "    invoke-static {p1}, La/nh0;->ak(Ljava/lang/String;)Ljava/lang/String;\n"
-        "    move-result-object v0\n"
-        "    invoke-static {p0, v0}, Lcom/example/myempty/xray/XrayVpnService;->saveRuntimeConfig(Landroid/content/Context;Ljava/lang/String;)V\n"
-        "    invoke-virtual {p2, v0}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n"
-    )
-    if old1 not in s:
-        raise SystemExit("service aca block not found")
-    if old2 not in s:
-        raise SystemExit("service ak block not found")
-    s = s.replace(old1, new1, 1).replace(old2, new2, 1)
+    save = "    invoke-static {p0, v0}, Lcom/example/myempty/xray/XrayVpnService;->saveRuntimeConfig(Landroid/content/Context;Ljava/lang/String;)V\n"
+    aca = "    invoke-static {v0}, La/nh0;->aca(Ljava/lang/String;)Ljava/lang/String;"
+    ak = "    invoke-static {p1}, La/nh0;->ak(Ljava/lang/String;)Ljava/lang/String;"
+    add = "    invoke-virtual {p2, v0}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z"
+    first = s.find(aca)
+    if first < 0:
+        raise SystemExit("service aca call not found")
+    add1 = s.find(add, first)
+    if add1 < 0:
+        raise SystemExit("service aca add not found")
+    s = s[:add1] + save + s[add1:]
+    second = s.find(ak, add1 + len(save) + len(add))
+    if second < 0:
+        raise SystemExit("service ak call not found")
+    add2 = s.find(add, second)
+    if add2 < 0:
+        raise SystemExit("service ak add not found")
+    s = s[:add2] + save + s[add2:]
     method = '''
 .method public static saveRuntimeConfig(Landroid/content/Context;Ljava/lang/String;)V
     .locals 3
