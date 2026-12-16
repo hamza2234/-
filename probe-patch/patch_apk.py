@@ -71,6 +71,18 @@ def patch_layout():
     p.write_text(s, encoding="utf-8")
 
 
+def patch_user_facing_strings():
+    p = WORK / "smali" / "com" / "example" / "myempty" / "xray" / "MainActivity.smali"
+    s = p.read_text(encoding="utf-8")
+    s = s.replace('"MIFTAH v"', '"MAZAJ v"')
+    p.write_text(s, encoding="utf-8")
+
+    p = WORK / "smali" / "a" / "um.smali"
+    s = p.read_text(encoding="utf-8")
+    s = s.replace('"MIFTAH VPN"', '"مزاج VPN"')
+    p.write_text(s, encoding="utf-8")
+
+
 def patch_theme():
     drawables = {
         "xray_bg.xml": '''<?xml version="1.0" encoding="utf-8"?>
@@ -278,6 +290,77 @@ def patch_raw_http_error():
     m.write_text(s, encoding="utf-8")
 
 
+LOGIN_COLOR_MAP = {
+    (4, 7, 13): (42, 10, 26),
+    (8, 17, 32): (58, 16, 38),
+    (8, 18, 31): (42, 15, 31),
+    (11, 22, 38): (42, 15, 31),
+    (36, 64, 95): (107, 42, 74),
+    (14, 26, 43): (58, 20, 42),
+    (45, 212, 191): (251, 113, 133),
+    (4, 35, 31): (58, 10, 30),
+    (107, 126, 156): (176, 122, 146),
+    (143, 163, 192): (216, 167, 189),
+    (124, 141, 176): (176, 122, 146),
+    (28, 58, 84): (90, 36, 64),
+    (22, 50, 74): (74, 26, 50),
+    (226, 232, 240): (255, 228, 236),
+    (241, 247, 255): (255, 240, 246),
+    (220, 230, 245): (248, 220, 232),
+    (5, 12, 24): (32, 8, 20),
+    (12, 24, 42): (52, 16, 34),
+}
+
+_SMALI_CONST = r"const/(?:4|16)\s+v\d+,\s*0x[0-9a-f]+"
+_SMALI_GAP = r"(?:\s*\.line \d+)*\s*"
+_COLOR_RGB_RE = re.compile(
+    rf"(?P<c1>{_SMALI_CONST}){_SMALI_GAP}(?P<c2>{_SMALI_CONST}){_SMALI_GAP}"
+    rf"(?P<c3>{_SMALI_CONST}){_SMALI_GAP}"
+    rf"invoke-static \{{(?P<r>v\d+), (?P<g>v\d+), (?P<b>v\d+)\}}, "
+    rf"Landroid/graphics/Color;->rgb\(III\)I"
+)
+
+
+def _const_value(line):
+    return int(re.search(r"0x([0-9a-f]+)", line).group(1), 16)
+
+
+def _const_reg(line):
+    return re.search(r"v\d+", line).group(0)
+
+
+def _replace_const_value(line, value):
+    m = re.match(r"const/(4|16)(\s+)(v\d+),\s*0x[0-9a-f]+", line)
+    kind = "4" if -8 <= value <= 7 else "16"
+    return f"const/{kind}{m.group(2)}{m.group(3)}, 0x{value:x}"
+
+
+def recolor_smali(path):
+    def repl(m):
+        consts = {}
+        for key in ("c1", "c2", "c3"):
+            line = m.group(key)
+            consts[_const_reg(line)] = _const_value(line)
+        call_regs = (m.group("r"), m.group("g"), m.group("b"))
+        if any(reg not in consts for reg in call_regs):
+            return m.group(0)
+        old = tuple(consts[reg] for reg in call_regs)
+        new = LOGIN_COLOR_MAP.get(old)
+        if not new:
+            return m.group(0)
+        by_reg = dict(zip(call_regs, new))
+        out = m.group(0)
+        for key in ("c1", "c2", "c3"):
+            line = m.group(key)
+            reg = _const_reg(line)
+            if reg in by_reg:
+                out = out.replace(line, _replace_const_value(line, by_reg[reg]), 1)
+        return out
+
+    s = path.read_text(encoding="utf-8")
+    path.write_text(_COLOR_RGB_RE.sub(repl, s), encoding="utf-8")
+
+
 def patch_login_screen():
     p = WORK / "smali" / "a" / "n5.smali"
     s = p.read_text(encoding="utf-8")
@@ -286,9 +369,34 @@ def patch_login_screen():
         'const-string v6, "\\u0641\\u0639\\u0644 \\u0627\\u0636\\u063a\\u0637 \\u0647\\u0646\\u0627"',
     )
     s = s.replace('"MIFTAH PRIVATE VPN"', '"MAZAJ PRIVATE VPN"')
+    s = s.replace(r"\u0645\u0641\u062a\u0627\u062d", r"\u0645\u0632\u0627\u062c")
     s = s.replace(
         "const/4 v3, 0x4\n    const/4 v4, 0x7\n    const/16 v5, 0xd",
         "const/16 v3, 0x2a\n    const/16 v4, 0x0a\n    const/16 v5, 0x1a",
+    )
+    s = s.replace(
+        "const/16 v4, 0x1f\n    const/16 v5, 0x12\n    const/16 v7, 0x8",
+        "const/16 v4, 0x2a\n    const/16 v5, 0x0f\n    const/16 v7, 0x1f",
+    )
+    s = s.replace(
+        "const/16 v5, 0x7e\n    const/16 v7, 0x9c\n    const/16 v8, 0x6b",
+        "const/16 v5, 0x7a\n    const/16 v7, 0x92\n    const/16 v8, 0xb0",
+    )
+    s = s.replace(
+        "const/16 v7, 0xb\n    const/16 v8, 0x26\n    const/16 v9, 0x16",
+        "const/16 v7, 0x2a\n    const/16 v8, 0x1f\n    const/16 v9, 0x0f",
+    )
+    s = s.replace(
+        "const/16 v8, 0x5f\n    const/16 v9, 0x40\n    const/16 v10, 0x24",
+        "const/16 v8, 0x4a\n    const/16 v9, 0x2a\n    const/16 v10, 0x6b",
+    )
+    s = s.replace(
+        "const/16 v7, 0x23\n    const/16 v10, 0x1f\n    const/4 v11, 0x4",
+        "const/16 v7, 0x0a\n    const/16 v10, 0x1e\n    const/16 v11, 0x3a",
+    )
+    s = s.replace(
+        "const/16 v6, 0xd4\n    const/16 v7, 0xbf\n    const/16 v10, 0x2d",
+        "const/16 v6, 0x71\n    const/16 v7, 0x85\n    const/16 v10, 0xfb",
     )
     s = s.replace(
         "const/16 v4, 0x8\n    const/16 v5, 0x11\n    const/16 v6, 0x20",
@@ -322,6 +430,7 @@ def patch_login_screen():
     )
     s = s.replace(anchor, injection + anchor, 1)
     p.write_text(s, encoding="utf-8")
+    recolor_smali(p)
 
     p = WORK / "smali" / "a" / "j5.smali"
     s = p.read_text(encoding="utf-8")
@@ -550,6 +659,7 @@ def main():
     patch_manifest()
     patch_version()
     patch_layout()
+    patch_user_facing_strings()
     patch_theme()
     patch_zycr_alg()
     patch_raw_http_error()
