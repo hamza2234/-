@@ -256,6 +256,7 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
         addButton(root, "حفظ العداد وإرسال القيمة للوحة", this::saveUsage);
         addButton(root, "اختبار تجاوز الحد", this::testCap);
         addButton(root, "استعلام عن الصرف من السيرفر", this::queryUsage);
+        addButton(root, "تصفير الاستهلاك (اختبار)", this::resetUsage);
         addButton(root, "نسخ المخرجات", this::copyOutput);
         }
 
@@ -1089,6 +1090,45 @@ public class ProbeView extends LinearLayout implements android.text.TextWatcher 
                     out.append("النتيجة: الحد يعمل — تم قص القيمة إلى المتبقي.\n");
                 } else {
                     out.append("النتيجة: الحد لا يعمل — لم يتم القص.\n");
+                }
+                outputView.setText(out.toString());
+            });
+        }).start();
+    }
+
+    private void resetUsage() {
+        Context ctx = getContext();
+        SharedPreferences prefs = ctx.getSharedPreferences("xray_local", 0);
+        long used = prefs.getLong("usage_used_bytes", -1L);
+        if (used <= 0) {
+            Toast.makeText(ctx, "لا يوجد استهلاك للتصفير", Toast.LENGTH_LONG).show();
+            return;
+        }
+        prefs.edit().putLong("usage_reset_bytes", -used).apply();
+        outputView.setText("=== تصفير الاستهلاك ===\nجارٍ إرسال قيمة سالبة: -" + used + " bytes\n");
+        new Thread(() -> {
+            String error = null;
+            try {
+                sendUsage(ctx, 0L);
+            } catch (Throwable t) {
+                error = t.getClass().getSimpleName() + ": " + t.getMessage();
+            } finally {
+                prefs.edit().remove("usage_reset_bytes").apply();
+            }
+            long sent = prefs.getLong("last_usage_raw", -1L);
+            long now = prefs.getLong("usage_used_bytes", -1L);
+            String failure = error;
+            outputView.post(() -> {
+                StringBuilder out = new StringBuilder();
+                out.append("=== تصفير الاستهلاك ===\n");
+                out.append("القيمة المرسلة: ").append(sent).append(" bytes\n");
+                out.append("قيمة اللوحة used_bytes: ").append(now).append(" bytes\n");
+                if (failure != null) {
+                    out.append("النتيجة: فشل — ").append(failure).append("\n");
+                } else if (now <= 0) {
+                    out.append("النتيجة: تم التصفير.\n");
+                } else {
+                    out.append("النتيجة: السيرفر رفض القيمة السالبة ولم يصفّر.\n");
                 }
                 outputView.setText(out.toString());
             });

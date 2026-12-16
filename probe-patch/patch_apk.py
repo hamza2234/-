@@ -33,8 +33,8 @@ def patch_manifest():
 def patch_version():
     p = WORK / "apktool.yml"
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"versionCode:\s*\d+", "versionCode: 97", s, count=1)
-    s = re.sub(r"versionName:\s*\S+", "versionName: 9.7-mazaj", s, count=1)
+    s = re.sub(r"versionCode:\s*\d+", "versionCode: 98", s, count=1)
+    s = re.sub(r"versionName:\s*\S+", "versionName: 9.8-mazaj", s, count=1)
     p.write_text(s, encoding="utf-8")
 
 
@@ -349,6 +349,27 @@ def patch_usage_override():
         raise SystemExit("override marker not found")
     marker_pos += len(marker)
     body = body[:marker_pos] + cap_log + sent_log + body[marker_pos:]
+
+    reset_log = (
+        '\n\n    const-string v9, "xray_local"\n\n'
+        '    const/4 v10, 0x0\n\n'
+        '    invoke-virtual {p0, v9, v10}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;\n\n'
+        '    move-result-object v9\n\n'
+        '    const-string v10, "usage_reset_bytes"\n\n'
+        '    const-wide/16 v11, 0x0\n\n'
+        '    invoke-interface {v9, v10, v11, v12}, Landroid/content/SharedPreferences;->getLong(Ljava/lang/String;J)J\n\n'
+        '    move-result-wide v12\n\n'
+        '    const-wide/16 v10, 0x0\n\n'
+        '    cmp-long v10, v12, v10\n\n'
+        '    if-eqz v10, :cond_reset\n\n'
+        '    move-wide v1, v12\n\n'
+        '    :cond_reset'
+    )
+    body = body.replace(
+        "    :cond_2\n    sget-object v3, La/z2;->ab",
+        "    :cond_2" + reset_log + "\n    sget-object v3, La/z2;->ab",
+        1,
+    )
 
     raw = 'const-string v4, "usage_raw"'
     raw_pos = body.find(raw)
